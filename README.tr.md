@@ -4,6 +4,10 @@
 
 AI agent'ının yazdığı kodu Neovim'den çıkmadan incele, satır satır yorum gönder ve iş bitene kadar cevaplarını kontrol et.
 
+[![iz.nvim demosu: bir dosyayı stage'le, bir satıra yorum yaz, agent'ın cevabını kontrol et, yorumu çözülmüş say ve Session'ı kapat](demo/iz-demo.gif)](demo/iz-demo.mp4)
+
+*Bir dakikadan kısa sürede bir inceleme döngüsü. Tam çözünürlüklü video için tıkla.*
+
 ```
 :Iz  →  incele, stage'le, yorum yaz  →  Claude Code'da /iz  →  agent düzeltir ve cevaplar  →  :Iz  →  … → :IzDone
 ```
