@@ -6,7 +6,7 @@ Review the code your AI agent wrote without leaving Neovim, send it line-precise
 
 [![iz.nvim demo: stage a file, comment on a line, check the agent's reply, resolve it and close the Session](demo/iz-demo.gif)](demo/iz-demo.mp4)
 
-*One review loop in under a minute. Click for the full-resolution video.*
+*One review loop in about a minute. Click to download the full-resolution video.*
 
 ```
 :Iz  →  review, stage, comment  →  /iz in Claude Code  →  agent fixes and replies  →  :Iz  →  … → :IzDone
