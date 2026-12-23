@@ -674,6 +674,33 @@ T["comments"]["the thread opens from the commented line in the diff"] = function
   vim.cmd("close")
 end
 
+T["comments"]["asking marks the comment until the agent answers"] = function()
+  local root = H.repo({ ["a.txt"] = H.lines(9) })
+  H.write(root, "a.txt", H.lines(9, { [4] = "four", [5] = "five" }))
+  local ws = open(root)
+  api.nvim_set_current_win(ws.wins.right)
+  api.nvim_win_set_cursor(ws.wins.right, { 4, 0 })
+  api.nvim_feedkeys("Vj\\ia", "x", false)
+  type_and_save("why both?")
+  local c = ws.session.data.comments[1]
+  H.eq({ c.line, c.end_line, c.thread[1].ask }, { 4, 5, true })
+  H.eq(panel_lines(ws)[2], "  a.txt:4-5 · asked")
+  local inline = require("iz.ui.inline")
+  H.eq(inline.virt_lines(c, 80)[1][2][1], "asked: ")
+
+  H.write(root, ".iz/inbox/b_1.jsonl",
+    vim.json.encode({ id = c.id, claim = "answered", note = "they differ" }) .. "\n")
+  workspace.refresh()
+  wait()
+  H.eq(vim.list_slice(panel_lines(ws), 1, 2), {
+    "Waiting for you (1)", "  a.txt:4-5 · answered",
+  })
+  -- No code changed, and nobody said it did.
+  H.eq(require("iz.ui.thread").render(c, require("iz.session.changes").since(ws.session, c)), {
+    "you · asked", "why both?", "", "agent · answered", "they differ",
+  })
+end
+
 T["comments"]["the thread shows what the agent changed since the comment"] = function()
   local root = H.repo({ ["a.txt"] = H.lines(9) })
   H.write(root, "a.txt", H.lines(9, { [4] = "four" }))

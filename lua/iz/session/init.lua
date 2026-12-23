@@ -8,7 +8,9 @@ local M = {}
 -- 2: messages can come from the Co-reviewer (`author = "coreviewer"`), a user
 -- message with an empty body means "sent as it is", and `summaries` holds the
 -- agent's per-file Summaries.
-M.SCHEMA_VERSION = 2
+-- 3: a user message can ask for an explanation only (`ask`), and the agent can
+-- claim `answered`.
+M.SCHEMA_VERSION = 3
 
 ---@class iz.SessionData
 ---@field schema_version integer
@@ -54,8 +56,9 @@ function M.load(root, id)
   if not data then
     return nil
   end
-  -- Version 1 is a subset of version 2; it is written back as 2 on the next save.
-  if data.schema_version == 1 then
+  -- Every older version is a subset of this one; the next save writes it back
+  -- as the current version.
+  if data.schema_version == 1 or data.schema_version == 2 then
     data.schema_version = M.SCHEMA_VERSION
   end
   if data.schema_version ~= M.SCHEMA_VERSION then

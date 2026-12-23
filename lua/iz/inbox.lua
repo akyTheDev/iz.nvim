@@ -57,7 +57,7 @@ end
 ---@param value table
 local function reply(value)
   if type(value.id) ~= "string" or not comments.CLAIMS[value.claim] then
-    return nil, "needs an id and a claim of addressed, declined or question"
+    return nil, "needs an id and a claim of addressed, declined, question or answered"
   end
   return {
     id = value.id,

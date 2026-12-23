@@ -30,6 +30,7 @@ local SECTIONS = {
     { "undo_discard", "undo the last discard" },
     { "comment", "comment on the line (visual: the range)" },
     { "comment_hunk", "comment on the hunk" },
+    { "ask", "ask about the line (visual: the range); the agent changes no code" },
     { "open_thread", "read the comment thread on this line" },
     { "focus_files", "go to the file list" },
     { "toggle_filter", "show unstaged changes only" },

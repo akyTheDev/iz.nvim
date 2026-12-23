@@ -14,7 +14,7 @@ AI agent'ının yazdığı kodu Neovim'den çıkmadan incele, satır satır yoru
 
 - **Stage'lemek onay demek.** Beğendiğin Hunk'ı stage'le. Bir sonraki turda sadece henüz onaylamadıkların görünür; agent'ın onaylı kodun üstüne yaptığı değişiklikler de buna dahil.
 - **Yorumlar satırıyla birlikte gider.** Agent, ilgilenmesi gereken her yorum için `dosya:satır` içeren kısa bir Brief (`.iz/brief.md`) alır, belirsiz bir paragraf değil.
-- **Agent iddia eder, sen karar verirsin.** Agent `addressed`, `declined` ya da `question` diye cevaplar; bir yorumu çözülmüş saymak yalnızca sana kalır.
+- **Agent iddia eder, sen karar verirsin.** Agent `addressed`, `declined`, `question` ya da `answered` diye cevaplar; bir yorumu çözülmüş saymak yalnızca sana kalır.
 - **Her görev için bir Session.** Her Session açıldığı andaki bir anlık görüntüyle karşılaştırılır, böylece önceki görevin commit'lenmemiş işi araya karışmaz.
 
 MCP sunucusu ya da arka planda çalışan bir süreç yok: Neovim ve agent yalnızca `.iz/` içindeki dosyalar üzerinden konuşur.
@@ -72,6 +72,8 @@ changed since your message
 ```
 
 Agent `addressed` dediği halde o satırlar aynıysa thread bunu söyler. Başka dosyalardaki değişiklikler burada görünmez; onları agent'ın notu anlatmalı.
+
+Kodun neden böyle olduğundan emin değil misin? `<leader>ia` ile sor: yorum agent'a "answer only" işaretiyle gider, agent koda dokunmadan thread'de `answered` diyerek açıklar. Ardından yazacağın normal bir cevap soruyu işe çevirir. Soru sormak güncel `/iz` skill'ini gerektirir, bu yüzden 2.x'ten güncelledikten sonra `:IzInstallClaude` komutunu yeniden çalıştır.
 
 Başka bir agent mı kullanıyorsun? `:IzExport`, inbox talimatlarıyla birlikte Brief'i panoya kopyalar. Dosya yazabilen her agent cevap verebilir.
 
@@ -135,6 +137,7 @@ Bakmadığın bir worktree'de agent işini bitirince iz hangisi olduğunu söyle
 | | `<leader>iU` | son atmayı geri al |
 | | `<leader>ic` | satıra yorum yaz (visual: aralığa) |
 | | `<leader>iC` | hunk'a yorum yaz |
+| | `<leader>ia` | satır (visual: aralık) hakkında soru sor; agent kodu değiştirmeden cevaplar |
 | | `<leader>ik` | bu satırdaki yorumun thread'ini oku |
 | | `<leader>il` | dosya listesine dön |
 | | `<leader>if` / `ip` / `iq` | filtre / panele git / kapat |
@@ -195,7 +198,7 @@ require("iz").setup({
               worktrees = "w", close = "q", help = "?" },
     diff = { stage = "<leader>is", unstage = "<leader>iu", discard = "<leader>ix",
              undo_discard = "<leader>iU", toggle_filter = "<leader>if", comment = "<leader>ic",
-             comment_hunk = "<leader>iC", open_thread = "<leader>ik",
+             comment_hunk = "<leader>iC", ask = "<leader>ia", open_thread = "<leader>ik",
              next_waiting = "<leader>in", stage_next = "<leader>iS",
              toggle_panel = "<leader>ip", focus_files = "<leader>il",
              next_hunk = "]h", prev_hunk = "[h", worktrees = "<leader>iw",

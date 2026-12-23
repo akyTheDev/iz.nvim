@@ -14,7 +14,7 @@ M.ns = api.nvim_create_namespace("iz.comments")
 function M.virt_lines(c, width)
   local last = comments.last(c)
   -- A Claim already says the agent spoke.
-  local label = { comments.claim(c) or format.who(last) }
+  local label = { comments.claim(c) or (comments.asked(c) and "asked" or format.who(last)) }
   local text = last.body
   if last.author == "user" and last.body == "" and #c.thread > 1 then
     -- Sent as it is: what was sent says more than who sent it.

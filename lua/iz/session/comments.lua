@@ -9,7 +9,8 @@ local M = {}
 ---@class iz.Message
 ---@field author "user"|"agent"|"coreviewer"
 ---@field body string
----@field claim? "addressed"|"declined"|"question"
+---@field claim? "addressed"|"declined"|"question"|"answered"
+---@field ask? boolean From the user: wants an explanation, not a change.
 ---@field ts string
 
 ---@class iz.Anchor
@@ -29,7 +30,7 @@ local M = {}
 ---@field attachments string[] Repository-relative paths.
 ---@field thread iz.Message[]
 
-M.CLAIMS = { addressed = true, declined = true, question = true }
+M.CLAIMS = { addressed = true, declined = true, question = true, answered = true }
 M.STATUSES = { open = true, resolved = true, ignored = true }
 
 ---@param session iz.Session
@@ -69,6 +70,14 @@ end
 ---@param comment iz.Comment
 function M.awaiting_agent(comment)
   return comment.status == "open" and M.last(comment).author == "user"
+end
+
+--- Whether the user's latest message asks for an explanation only. A plain Reply
+--- after it turns the Comment into work again.
+---@param comment iz.Comment
+function M.asked(comment)
+  local last = M.last(comment)
+  return last.author == "user" and last.ask == true
 end
 
 --- Open and waiting for the user: the agent had the last word.
@@ -118,6 +127,7 @@ end
 ---@field end_line? integer
 ---@field anchor? iz.Anchor
 ---@field attachments? string[]
+---@field ask? boolean
 
 ---@param session iz.Session
 ---@param spec iz.NewComment
@@ -135,7 +145,7 @@ local function new_comment(session, spec, author)
     anchor = spec.anchor,
     status = "open",
     attachments = spec.attachments or {},
-    thread = { { author = author, body = spec.body, ts = util.now() } },
+    thread = { { author = author, body = spec.body, ask = spec.ask, ts = util.now() } },
   }
 end
 
@@ -188,7 +198,7 @@ end
 --- of replies lands in one write.
 ---@param session iz.Session
 ---@param comment iz.Comment
----@param claim "addressed"|"declined"|"question"
+---@param claim "addressed"|"declined"|"question"|"answered"
 ---@param note string
 ---@param ts? string
 function M.agent_reply(session, comment, claim, note, ts)

@@ -83,7 +83,7 @@ tests/               test_*.lua (mini.test) + helpers.lua
 - **Something staged before a Session opens is part of its Base**, not an approval. Tests that need a Staged hunk must open the Session first, then stage.
 - **Status changes only through `comments.set_status`**, and only from user actions. Agent input goes through `comments.agent_reply`, which can't touch Status. A Claim is derived from the last message; never store it separately.
 - **The Brief is a token budget.** Only Comments waiting for the agent, grouped by file, one line each; snippets only for lost Anchors and deleted lines; from a thread only the agent's last note and the reviewer's latest message. Any change to its format needs a test in `test_brief.lua` that pins the exact text.
-- **Agent input is untrusted data.** Validate every inbox line (id exists, claim is one of three); never let it change Status, files, or anything outside the thread. The same goes for the Co-reviewer: its lines only add Suggestions, to files inside the repository and outside `.iz/`.
+- **Agent input is untrusted data.** Validate every inbox line (id exists, claim is one of four); never let it change Status, files, or anything outside the thread. The same goes for the Co-reviewer: its lines only add Suggestions, to files inside the repository and outside `.iz/`.
 - **A Suggestion reaches the agent only when the user sends it.** The Brief takes Comments whose last message is the user's; never relax that to let Co-reviewer messages through.
 - **Anchors match exactly or get lost.** No fuzzy matching: a lost Comment is visible and fixable, a misplaced one is not. Old-side (`side = "old"`) Comments point at Base lines and are never relocated.
 

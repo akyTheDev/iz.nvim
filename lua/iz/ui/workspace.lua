@@ -870,7 +870,8 @@ local function to_new_side(list, first, last)
 end
 
 ---@param scope "line"|"hunk"
-local function diff_comment(scope)
+---@param ask? boolean the agent should explain, not change code
+local function diff_comment(scope, ask)
   return function()
     local ctx = diff_ctx()
     if not ctx or not writable() then
@@ -910,7 +911,8 @@ local function diff_comment(scope)
     local captured = anchor.capture(lines, first, last)
     local path = W.path --[[@as string]] -- diff_ctx() above means a file is shown
     local range = last ~= first and ("-" .. last) or ""
-    local title = ("comment · %s:%d%s"):format(format.short_path(path), first, range)
+    local kind = ask and "ask" or "comment"
+    local title = ("%s · %s:%d%s"):format(kind, format.short_path(path), first, range)
     local context = {
       lines = vim.list_slice(lines, first, last),
       filetype = vim.bo[buf].filetype,
@@ -926,6 +928,7 @@ local function diff_comment(scope)
         anchor = captured,
         body = body,
         attachments = attachments,
+        ask = ask,
       })
     end, context)
   end
@@ -933,6 +936,7 @@ end
 
 M.actions.comment_line = diff_comment("line")
 M.actions.comment_hunk = diff_comment("hunk")
+M.actions.ask = diff_comment("line", true)
 
 function M.actions.comment_file()
   local path = path_under_cursor()
@@ -1252,6 +1256,7 @@ function map_diff_keys(buf)
   bufmap(buf, k.toggle_filter, M.actions.toggle_filter, "toggle unstaged-only filter")
   bufmap(buf, k.comment, M.actions.comment_line, "comment on line(s)", { "n", "x" })
   bufmap(buf, k.comment_hunk, M.actions.comment_hunk, "comment on hunk")
+  bufmap(buf, k.ask, M.actions.ask, "ask about the line(s)", { "n", "x" })
   bufmap(buf, k.open_thread, M.actions.open_thread, "open the comment thread on this line")
   bufmap(buf, k.toggle_panel, M.actions.toggle_panel, "toggle comment panel")
   bufmap(buf, k.focus_files, M.actions.focus_files, "go to the file list")

@@ -50,6 +50,7 @@ M.defaults = {
       toggle_filter = "<leader>if",
       comment = "<leader>ic",
       comment_hunk = "<leader>iC",
+      ask = "<leader>ia",
       open_thread = "<leader>ik",
       toggle_panel = "<leader>ip",
       focus_files = "<leader>il",

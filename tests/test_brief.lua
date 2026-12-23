@@ -93,6 +93,31 @@ T["brief"]["sends only the agent's last note and the reviewer's latest reply"] =
   H.eq(content:find("first try", 1, true), nil)
 end
 
+T["brief"]["marks what only needs an answer, and explains it only then"] = function()
+  local s = new_session()
+  local c = line_comment(s, "a.lua", 4, "why a loop here?", { ask = true })
+  line_comment(s, "a.lua", 9, "rename")
+  local content, meta = brief.render(s)
+  H.eq(content, table.concat({
+    ("# iz brief %s · 2 comments"):format(meta.id),
+    "",
+    "## a.lua",
+    c.id .. " L4 (answer only): why a loop here?",
+    s.data.comments[2].id .. " L9: rename",
+    "",
+    ("When done, write your replies to .iz/inbox/%s.jsonl in a single Write,"):format(meta.id),
+    "one JSON line per comment: "
+      .. '{"id": "c_…", "claim": "addressed" | "declined" | "question", "note": "…"}',
+    'For "(answer only)" comments change no code: explain in the note, with the claim "answered".',
+    "",
+  }, "\n"))
+
+  -- A plain reply to the answer turns the question into work.
+  comments.agent_reply(s, c, "answered", "it retries")
+  comments.reply(s, c, "use a backoff then")
+  H.eq(brief.render(s):find("answer only", 1, true), nil)
+end
+
 T["brief"]["keeps its id while the content is unchanged and is one line when empty"] = function()
   local s = new_session()
   H.eq(brief.update(s), nil)

@@ -26,8 +26,8 @@ Staged       A Hunk fully in the git index: you approved it. Anything not in
 Comment      Feedback on a line, a hunk, a file or the whole Session, with a
              thread of Replies.
 Status       open, resolved or ignored. Only you set it.
-Claim        What the agent's latest Reply says: addressed, declined or
-             question. A Claim never closes a Comment.
+Claim        What the agent's latest Reply says: addressed, declined, question
+             or answered. A Claim never closes a Comment.
 Brief        `.iz/brief.md`: the open Comments waiting for the agent.
 Co-reviewer  A second agent that reviews the changes before you and leaves
              Suggestions. It never edits code or talks to the agent.
@@ -96,6 +96,7 @@ Diff windows ~
   <leader>iU    undo the last discard
   <leader>ic    comment on the line (visual: the range)
   <leader>iC    comment on the hunk
+  <leader>ia    ask about the line (visual: the range); see |iz-ask|
   <leader>ik    read the comment thread on this line
   <leader>if    toggle "unstaged only": the left side becomes the index
   <leader>ip    go to the comment panel, on this line's comment if it has one;
@@ -169,6 +170,14 @@ completion plugins (blink.cmp, nvim-cmp, mini.completion, Copilot) are turned
 off and language servers are detached in that buffer only. In insert mode <C-v> pastes a screenshot from the clipboard
 into the Session's `assets/` directory; without an image it inserts the next
 key literally, as usual.
+
+Asking                                                                *iz-ask*
+<leader>ia writes a Comment that wants an explanation, not a change. The Brief
+marks it "(answer only)" and the agent replies in the thread with the Claim
+"answered". A plain Reply from you turns it into work again. The rule is an
+instruction to the agent: should it change the code anyway, the change shows
+up as Unstaged like any other. The `/iz` skill installed by iz 2.x doesn't
+know it; run |:IzInstallClaude| again.
 
 The comments you write often can wait under the input: list them in
 `templates` (|iz-config|). <C-t> followed by a number inserts one at the

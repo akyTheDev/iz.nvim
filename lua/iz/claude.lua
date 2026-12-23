@@ -5,7 +5,7 @@ local storage = require("iz.storage")
 
 local M = {}
 
-M.SKILL_VERSION = 1
+M.SKILL_VERSION = 2
 local SKILL_MARKER = "iz.nvim skill v"
 local HOOK_MARKER = "# iz.nvim"
 
@@ -29,10 +29,11 @@ function M.skill_content()
     "",
     "Rules:",
     "- Address each comment at its file:line; leave unrelated code alone.",
+    "- For a comment marked (answer only), change no code: explain in the note, claim answered.",
     "- If an image path is given, open and look at the image first.",
     "- When done, write the inbox file named at the end of the brief in a single Write,",
     '  one JSON line per comment: {"id", "claim", "note"}',
-    "  (claim: addressed | declined | question).",
+    "  (claim: addressed | declined | question | answered).",
     "- Do not edit any other file under .iz/.",
     "",
     "$ARGUMENTS",
@@ -145,7 +146,12 @@ M.SKILLS = {
 }
 
 -- sha256 of every skill text iz has shipped; add the old one when the template changes.
-local SHIPPED = {}
+local SHIPPED = {
+  -- v1: iz, iz-coreview, iz-summary
+  ["48299d6dac8568163772e836d661bae28ee0b589a0239df3021c6d740f50ea6e"] = true,
+  ["87e8fb428bfeb3844bea5afcbb9aa9512e5732ffbe51ce4aee6fe64209af8e93"] = true,
+  ["bfd9ab44ad772f44ce51eaa76a3728aa46f8f84239eed8ee8787c51161dfe379"] = true,
+}
 
 --- Whether `content` is a skill iz wrote itself, so replacing it loses nothing.
 ---@param content string

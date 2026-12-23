@@ -21,6 +21,10 @@ _Avoid_: base commit, HEAD
 **Review**:
 The act of looking at the Session's changes and approving or commenting on them. A verb, not a thing that is stored.
 
+**Worktree**:
+A git worktree of the repository, with its own files, index and at most one active Session. The review is in one Worktree at a time and can move to another without closing either Session.
+_Avoid_: workspace (the review's tab in Neovim), project
+
 **Hunk**:
 One contiguous block of change between the Base and the working tree; the unit of approval and of discarding.
 
@@ -36,6 +40,10 @@ A Hunk with any content not yet in the index, whoever wrote it: new agent change
 **Comment**:
 Feedback anchored to a line, a Hunk, a file, or the whole Session, made of a root message and its Replies.
 _Avoid_: note, annotation
+
+**Asked**:
+Said of a Comment whose latest message, from the user, wants an explanation and no change to the code. The agent answers it with the Claim `answered`; a plain Reply from the user makes it ordinary feedback again.
+_Avoid_: question (that is a Claim: the agent asking the user)
 
 **Reply**:
 One message in a Comment's thread, written either by the user or by the agent. A Reply from the user with no text sends a Suggestion on as it is.
@@ -65,5 +73,5 @@ _Avoid_: stale (as a Status)
 Where a Comment stands from the user's side: `open`, `resolved`, or `ignored`. Only the user sets it; the agent never does.
 
 **Claim**:
-What the agent's Reply asserts about a Comment (`addressed`, `declined`, or `question`), present only while the agent wrote the latest Reply. A Claim never closes a Comment; a new Reply from the user clears it.
+What the agent's Reply asserts about a Comment (`addressed`, `declined`, `question`, or `answered`), present only while the agent wrote the latest Reply. A Claim never closes a Comment; a new Reply from the user clears it.
 _Avoid_: wont_fix, agent status

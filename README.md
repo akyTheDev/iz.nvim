@@ -14,7 +14,7 @@ Review the code your AI agent wrote without leaving Neovim, send it line-precise
 
 - **Staging is approval.** Stage a Hunk when you're happy with it. The next pass shows only what you haven't approved, including agent changes on top of approved code.
 - **Comments go back with exact lines.** The agent gets a compact Brief (`.iz/brief.md`) with `file:line` for every comment it has to act on, not a vague paragraph.
-- **The agent claims, you decide.** The agent replies `addressed`, `declined` or `question`; only you resolve a comment.
+- **The agent claims, you decide.** The agent replies `addressed`, `declined`, `question` or `answered`; only you resolve a comment.
 - **One Session per task.** Each Session diffs against a snapshot taken when it opened, so the previous task's uncommitted work stays out of the way.
 
 No MCP server and no background process: Neovim and the agent talk only through files in `.iz/`.
@@ -72,6 +72,8 @@ changed since your message
 ```
 
 If the agent says `addressed` but those lines are the same, the thread says so. Changes in other files don't show here; the agent's note should mention them.
+
+Not sure why the code is the way it is? `<leader>ia` asks: the comment goes to the agent marked "answer only", and it explains in the thread, claim `answered`, without touching the code. A plain reply after that turns the question into work. Asking needs the current `/iz` skill, so run `:IzInstallClaude` again after updating from 2.x.
 
 Using another agent? `:IzExport` copies the Brief, inbox instructions included, to the clipboard. Any agent that can write a file can answer.
 
@@ -135,6 +137,7 @@ When an agent finishes in a worktree you aren't looking at, iz says which. This 
 | | `<leader>iU` | undo the last discard |
 | | `<leader>ic` | comment on the line (visual: on the range) |
 | | `<leader>iC` | comment on the hunk |
+| | `<leader>ia` | ask about the line (visual: the range); the agent answers without changing code |
 | | `<leader>ik` | read the comment thread on this line |
 | | `<leader>il` | back to the file list |
 | | `<leader>if` / `ip` / `iq` | filter / go to panel / close |
@@ -195,7 +198,7 @@ require("iz").setup({
               worktrees = "w", close = "q", help = "?" },
     diff = { stage = "<leader>is", unstage = "<leader>iu", discard = "<leader>ix",
              undo_discard = "<leader>iU", toggle_filter = "<leader>if", comment = "<leader>ic",
-             comment_hunk = "<leader>iC", open_thread = "<leader>ik",
+             comment_hunk = "<leader>iC", ask = "<leader>ia", open_thread = "<leader>ik",
              next_waiting = "<leader>in", stage_next = "<leader>iS",
              toggle_panel = "<leader>ip", focus_files = "<leader>il",
              next_hunk = "]h", prev_hunk = "[h", worktrees = "<leader>iw",

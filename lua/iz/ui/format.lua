@@ -39,7 +39,7 @@ end
 function M.headline(c)
   local parts = { M.location(c) }
   parts[#parts + 1] = M.anchor_state(c)
-  parts[#parts + 1] = comments.claim(c)
+  parts[#parts + 1] = comments.claim(c) or (comments.asked(c) and "asked" or nil)
   return table.concat(parts, " · ")
 end
 

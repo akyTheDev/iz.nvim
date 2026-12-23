@@ -89,8 +89,9 @@ function M.render(c, change)
     -- `**` again whenever the cursor is on the line.
     local who = format.who(m)
     local head = who
-    if m.claim then
-      head = head .. " · " .. m.claim
+    local tag = m.claim or (m.ask and "asked" or nil)
+    if tag then
+      head = head .. " · " .. tag
     end
     lines[#lines + 1] = head
     marks[#marks + 1] = { #lines, AUTHOR_HL[m.author] or "IzThreadUser", 0, #who }
