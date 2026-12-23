@@ -1,5 +1,16 @@
 # Changelog
 
+## [3.0.0](https://github.com/akyTheDev/iz.nvim/compare/v2.1.0...v3.0.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* session.json moves to schema version 3, which iz 2.x can't open. Run :IzInstallClaude again to update the /iz skill.
+
+### Features
+
+* review worktrees, walk the queue with two keys, and ask without changes ([#12](https://github.com/akyTheDev/iz.nvim/issues/12)) ([739d426](https://github.com/akyTheDev/iz.nvim/commit/739d426d3c2688774fd0bbef5866a063e65882a7))
+
 ## [2.1.0](https://github.com/akyTheDev/iz.nvim/compare/v2.0.0...v2.1.0) (2026-11-13)
 
 
