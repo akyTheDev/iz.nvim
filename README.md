@@ -83,6 +83,21 @@ The diff shows what changed; only the agent knows why. After a larger task, run 
 
 In `:Iz`, a file with a summary gets a strip above both sides of its diff, marked "agent says". It's the agent's claim, not a verdict: read the code anyway. When the file changes after the summary was written, the strip says "outdated". Files without a summary get no strip. Set `summary_height = 0` to never show it.
 
+## Worktrees
+
+Running agents in parallel, each in its own [git worktree](https://git-scm.com/docs/git-worktree)? Review them all from one Neovim. `w` in the file list, `<leader>iw` in the diff, or `:Iz worktrees` lists every worktree of the repository, what waits for you first:
+
+```
+   feat/login  6 files  +120 -14  2 replies · 4 hunks left
+   fix/anchor  2 files  +18 -3    2 hunks left · agent finished
+ ● main        3 files  +42 -8    ✓ all staged
+   feat/send   9 files            no session
+```
+
+`<CR>` moves the review there: files, diff and comments are that worktree's, and the tab's directory follows, so pickers and grep search the right code. Each worktree keeps its own Session, so nothing is lost by going back and forth. Picking one with no session starts one.
+
+When an agent finishes in a worktree you aren't looking at, iz says which. This works for worktrees you have opened in iz at least once.
+
 ## Keys
 
 | Where | Key | Action |
@@ -93,6 +108,7 @@ In `:Iz`, a file with a summary gets a strip above both sides of its diff, marke
 | | `c` | comment on the file |
 | | `f` | toggle "unstaged only" |
 | | `p` | go to the comment panel (from inside it: close it) |
+| | `w` | review another worktree |
 | | `R` / `q` | refresh / close |
 | Everywhere | `?` (diff: `<leader>i?`) | list the keys of this window |
 | Diff | `]h` / `[h` | next / previous hunk (continues into the next file) |
@@ -103,6 +119,7 @@ In `:Iz`, a file with a summary gets a strip above both sides of its diff, marke
 | | `<leader>ik` | read the comment thread on this line |
 | | `<leader>il` | back to the file list |
 | | `<leader>if` / `ip` / `iq` | filter / go to panel / close |
+| | `<leader>iw` | review another worktree |
 | Panel | `<CR>` | open the thread (whole conversation) and show its code |
 | | `a` | reply |
 | | `r` / `i` / `o` | resolve / ignore / reopen |
@@ -112,13 +129,14 @@ In `:Iz`, a file with a summary gets a strip above both sides of its diff, marke
 | Thread | `a` / `r` / `i` / `o` | reply / resolve / ignore / reopen |
 | | `s` | send (co-reviewer suggestions) |
 | | `q` / `<Esc>` | close |
+| Worktrees | `<CR>` / `R` / `q` | review it / refresh / close |
 | Comment editor | `<C-s>` or `:w` | save |
 | | `q` | cancel |
 | | `<C-v>` (insert) | paste a screenshot (falls back to normal `<C-v>`) |
 
 The file list's title keeps score: hunks staged out of all, and open comments. Moving the cursor through the list shows each file in the diff while you stay in the list; `<CR>` moves into it. Turn this off with `preview_on_move = false`.
 
-Diff-window keys use `<leader>i` because the right side is your real file and stays editable. Your own edits show up as Unstaged like the agent's. `<leader>if`, `ip`, `il` and `iq` also work in the file list and the panel.
+Diff-window keys use `<leader>i` because the right side is your real file and stays editable. Your own edits show up as Unstaged like the agent's. `<leader>if`, `ip`, `il`, `iw` and `iq` also work in the file list and the panel.
 
 Reading code while reviewing: `gd`, `:edit` or a file picker from a diff window opens the file in a reading tab, right after the review, with the cursor on the target. The diff stays as it was; `gT` or `:Iz` takes you back. Later jumps reuse the same reading tab.
 
@@ -128,6 +146,7 @@ Reading code while reviewing: `gd`, `:edit` or a file picker from a diff window 
 | --- | --- |
 | `:Iz` | open the workspace, starting a Session if none is active |
 | `:Iz comment` | comment on the whole Session (screenshots welcome) |
+| `:Iz worktrees` | list the repository's worktrees and review another one |
 | `:Iz history` | browse past Sessions and their threads |
 | `:IzDone` | close the Session; open comments are ignored after you confirm |
 | `:IzExport` | copy the Brief for any agent |
@@ -148,15 +167,17 @@ require("iz").setup({
   keymaps = {
     paste_image = "<C-v>",
     files = { open = "<CR>", stage = "s", unstage = "u", discard = "x", undo_discard = "U",
-              toggle_filter = "f", comment = "c", toggle_panel = "p", refresh = "R", close = "q",
-              help = "?" },
+              toggle_filter = "f", comment = "c", toggle_panel = "p", refresh = "R",
+              worktrees = "w", close = "q", help = "?" },
     diff = { stage = "<leader>is", unstage = "<leader>iu", discard = "<leader>ix",
              undo_discard = "<leader>iU", toggle_filter = "<leader>if", comment = "<leader>ic",
              comment_hunk = "<leader>iC", open_thread = "<leader>ik",
              toggle_panel = "<leader>ip", focus_files = "<leader>il",
-             next_hunk = "]h", prev_hunk = "[h", close = "<leader>iq", help = "<leader>i?" },
+             next_hunk = "]h", prev_hunk = "[h", worktrees = "<leader>iw",
+             close = "<leader>iq", help = "<leader>i?" },
     panel = { jump = "<CR>", reply = "a", resolve = "r", ignore = "i", reopen = "o",
               send = "s", ignore_suggestions = "I", move = "m", close = "q", help = "?" },
+    worktrees = { open = "<CR>", refresh = "R", close = "q" },
   },
 })
 ```

@@ -15,6 +15,7 @@ local SECTIONS = {
     { "comment", "comment on the file" },
     { "toggle_filter", "show unstaged changes only" },
     { "toggle_panel", "go to the comment panel" },
+    { "worktrees", "review another worktree" },
     { "refresh", "refresh" },
     { "close", "close the workspace" },
   },
@@ -31,6 +32,7 @@ local SECTIONS = {
     { "focus_files", "go to the file list" },
     { "toggle_filter", "show unstaged changes only" },
     { "toggle_panel", "go to the comment panel" },
+    { "worktrees", "review another worktree" },
     { "close", "close the workspace" },
   },
   panel = {

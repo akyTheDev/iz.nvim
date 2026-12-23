@@ -30,6 +30,7 @@ M.defaults = {
       comment = "c",
       toggle_panel = "p",
       refresh = "R",
+      worktrees = "w",
       close = "q",
       help = "?",
     },
@@ -48,6 +49,7 @@ M.defaults = {
       focus_files = "<leader>il",
       next_hunk = "]h",
       prev_hunk = "[h",
+      worktrees = "<leader>iw",
       close = "<leader>iq",
       help = "<leader>i?",
     },
@@ -62,6 +64,12 @@ M.defaults = {
       move = "m",
       close = "q",
       help = "?",
+    },
+    -- The worktree list.
+    worktrees = {
+      open = "<CR>",
+      refresh = "R",
+      close = "q",
     },
   },
 }

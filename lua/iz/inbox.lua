@@ -113,6 +113,26 @@ function M.drain(dir, check)
   return done, waiting
 end
 
+--- The complete entries in `dir`, unchecked, without consuming any file: for a
+--- glance at a worktree that this Neovim isn't reviewing.
+---@param dir string
+---@return table[]
+function M.peek(dir)
+  local out = {}
+  if not vim.uv.fs_stat(dir) then
+    return out
+  end
+  for name, kind in vim.fs.dir(dir) do
+    if kind == "file" and name:match("%.jsonl$") then
+      local content = storage.read_file(dir .. "/" .. name) or ""
+      vim.list_extend(out, (M.decode(content, true, function(value)
+        return value
+      end)) or {})
+    end
+  end
+  return out
+end
+
 --- Reads every inbox file into the Session. Saves once when anything changed.
 ---@param session iz.Session
 ---@return iz.IngestResult

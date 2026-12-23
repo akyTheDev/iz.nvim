@@ -40,13 +40,25 @@ local function with_workspace(fn)
   end
 end
 
+--- The repository a command acts on: the one under review, else the one at the
+--- cwd. Async.
+---@return string? root
+local function target_root()
+  local ws = require("iz.ui.workspace").get()
+  return ws and ws.root or require("iz.git").toplevel(vim.fn.getcwd())
+end
+
+M.register("worktrees", function()
+  require("iz.ui.workspace").actions.worktrees()
+end)
+
 M.register("comment", with_workspace(function(ws)
   ws.actions.comment_session()
 end))
 
 M.register("history", function()
   require("iz.async").run(function()
-    local root = require("iz.git").toplevel(vim.fn.getcwd())
+    local root = target_root()
     local sessions = root and require("iz.lifecycle").list(root, { state = "completed" }) or {}
     if #sessions == 0 then
       vim.notify("iz: no closed sessions yet", vim.log.levels.INFO)
@@ -97,7 +109,7 @@ end
 function M.export()
   require("iz.async").run(function()
     local brief = require("iz.brief")
-    local root = require("iz.git").toplevel(vim.fn.getcwd())
+    local root = target_root()
     local content = root and require("iz.storage").read_file(brief.path(root))
     if not content or vim.trim(content) == brief.EMPTY then
       vim.notify("iz: no pending comments to export", vim.log.levels.INFO)

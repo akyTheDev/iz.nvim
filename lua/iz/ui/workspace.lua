@@ -48,6 +48,8 @@ local M = {}
 ---@field reading_hint? boolean The reading tab was explained once.
 ---@field watchers uv.uv_fs_event_t[]
 ---@field augroup integer
+---@field cwd? string Tab-local directory, set when the review moved to another worktree.
+---@field name? string Its branch, shown in the title then.
 ---@field suggested? boolean The "looks done" hint was shown for the current state.
 
 -- nil while the workspace is closed; every entry point checks `M.get()` or
@@ -123,7 +125,8 @@ local function set_winbars()
   for _, c in ipairs(W.session.data.comments) do
     open = open + (c.status == "open" and 1 or 0)
   end
-  local parts = { "iz", ("%d/%d staged"):format(staged, total) }
+  local name = W.name and W.name:gsub("%%", "%%%%") or "iz"
+  local parts = { name, ("%d/%d staged"):format(staged, total) }
   if open > 0 then
     parts[#parts + 1] = open .. " open"
   end
@@ -369,6 +372,9 @@ local function to_reading_tab(win, expected)
   else
     vim.cmd("tabnew")
     W.reading = api.nvim_get_current_tabpage()
+    if W.cwd then
+      vim.cmd.tcd(vim.fn.fnameescape(W.cwd))
+    end
   end
   local target = api.nvim_get_current_win()
   local scratch = api.nvim_win_get_buf(target)
@@ -431,12 +437,18 @@ local busy = false
 --- Async. Runs `fn` alone: jobs that await and then replace shared state (the
 --- view, the file shown) would otherwise finish out of order and leave the
 --- screen and `W` disagreeing. Not re-entrant: `fn` must not call it again.
+--- Dropped when the review moved to another worktree meanwhile: what `fn` was
+--- about to show belongs to the previous one.
 ---@param fn fun()
 local function exclusive(fn)
+  local ws = W
   while busy do
     async.await(function(resume)
       vim.defer_fn(resume, 10)
     end)
+  end
+  if W ~= ws then
+    return
   end
   busy = true
   local ok, err = pcall(fn)
@@ -514,8 +526,12 @@ end
 --- The agent finished a turn: pull in its replies and changes, then report once.
 function M.on_stop()
   job(function()
+    local ws = W
     local result = ingest(true)
     refresh()
+    if W ~= ws then
+      return
+    end
     local unstaged = 0
     for _, f in ipairs(W.view.files) do
       unstaged = unstaged + f.unstaged
@@ -599,10 +615,11 @@ local function hunk_action(fn)
       notify("save the file first", vim.log.levels.WARN)
       return
     end
+    local session = W.session
     job(function()
       -- Bottom-up keeps earlier hunk positions valid while later ones change.
       for i = #targets, 1, -1 do
-        fn(W.session, path, targets[i])
+        fn(session, path, targets[i])
       end
       reload(right)
       refresh()
@@ -625,14 +642,15 @@ local function file_action(fn)
       return
     end
     -- Git works on the file on disk; unsaved edits would be lost or come back.
-    local buf = vim.fn.bufnr(W.root .. "/" .. path)
+    local session, abs = W.session, W.root .. "/" .. path
+    local buf = vim.fn.bufnr(abs)
     if buf ~= -1 and vim.bo[buf].modified then
       notify("save " .. path .. " first", vim.log.levels.WARN)
       return
     end
     job(function()
-      fn(W.session, path)
-      reload(vim.fn.bufnr(W.root .. "/" .. path))
+      fn(session, path)
+      reload(vim.fn.bufnr(abs))
       refresh()
     end)
   end
@@ -651,13 +669,14 @@ function M.actions.undo_discard()
   if not writable() then
     return
   end
+  local session = W.session
   job(function()
-    local entry = ops.undo_discard(W.session)
+    local entry = ops.undo_discard(session)
     if not entry then
       notify("nothing to undo")
       return
     end
-    reload(vim.fn.bufnr(W.root .. "/" .. entry.path))
+    reload(vim.fn.bufnr(session.root .. "/" .. entry.path))
     refresh()
   end)
 end
@@ -1155,6 +1174,7 @@ function map_diff_keys(buf)
   bufmap(buf, k.focus_files, M.actions.focus_files, "go to the file list")
   bufmap(buf, k.next_hunk, M.actions.next_hunk, "next hunk")
   bufmap(buf, k.prev_hunk, M.actions.prev_hunk, "previous hunk")
+  bufmap(buf, k.worktrees, M.actions.worktrees, "review another worktree")
   bufmap(buf, k.close, M.close, "close workspace")
   bufmap(buf, k.help, function()
     help.open("diff")
@@ -1184,6 +1204,7 @@ local function map_workspace_keys(buf)
   bufmap(buf, k.toggle_filter, M.actions.toggle_filter, "toggle unstaged-only filter")
   bufmap(buf, k.toggle_panel, M.actions.toggle_panel, "toggle comment panel")
   bufmap(buf, k.focus_files, M.actions.focus_files, "go to the file list")
+  bufmap(buf, k.worktrees, M.actions.worktrees, "review another worktree")
   bufmap(buf, k.close, M.close, "close workspace")
 end
 
@@ -1199,6 +1220,7 @@ local function map_files_keys()
   bufmap(buf, k.comment, M.actions.comment_file, "comment on file")
   bufmap(buf, k.toggle_panel, M.actions.toggle_panel, "toggle comment panel")
   bufmap(buf, k.refresh, M.refresh, "refresh")
+  bufmap(buf, k.worktrees, M.actions.worktrees, "review another worktree")
   bufmap(buf, k.close, M.close, "close workspace")
   bufmap(buf, k.help, function()
     help.open("files")
@@ -1240,8 +1262,12 @@ local function scratch(filetype, name)
   return buf
 end
 
-local function create_layout()
+---@param cwd? string directory for the review's tab, when not Neovim's own
+local function create_layout(cwd)
   vim.cmd("tabnew")
+  if cwd then
+    vim.cmd.tcd(vim.fn.fnameescape(cwd))
+  end
   local tab = api.nvim_get_current_tabpage()
   local right = api.nvim_get_current_win()
   local left = api.nvim_open_win(0, false, { split = "left", win = right })
@@ -1315,12 +1341,58 @@ function M.open()
   end)
 end
 
---- Async body of `M.open`.
-function M._open()
-  local root = session_mod.root()
-  if not root then
-    error("not inside a git repository", 0)
+--- Moves the review to another worktree of the repository. The one left behind
+--- keeps its Session: everything in it is on disk already.
+---@param root string
+---@param name? string shown in the file list's title
+function M.switch(root, name)
+  if M.get() and W.root == root then
+    api.nvim_set_current_tabpage(W.tab)
+    return
   end
+  if opening then
+    return
+  end
+  opening = true
+  hl.setup()
+  job(function()
+    local ok, err = pcall(function()
+      if M.get() then
+        exclusive(function()
+          M._open(root, name)
+        end)
+      else
+        M._open(root, name)
+      end
+    end)
+    opening = false
+    if not ok then
+      error(err, 0)
+    end
+  end)
+end
+
+--- Lists the repository's worktrees and moves the review to the picked one.
+function M.actions.worktrees()
+  -- Moving closes the review's tab, and an unsaved comment with it.
+  if vim.bo.filetype == editor.FILETYPE then
+    notify("save or cancel the comment first", vim.log.levels.WARN)
+    return
+  end
+  job(function()
+    local ws = M.get()
+    local root = ws and ws.root or session_mod.root()
+    if not root then
+      error("not inside a git repository", 0)
+    end
+    require("iz.ui.worktrees").open(root, root, M.switch)
+  end)
+end
+
+--- Takes the lock and loads what the workspace needs. Async.
+---@param root string
+---@return iz.Session session, iz.View view, boolean can_write
+local function prepare(root)
   local can_write = lock.acquire(root)
   local session
   if can_write then
@@ -1334,8 +1406,26 @@ function M._open()
   if anchor.relocate_all(session) and can_write then
     session_mod.save(session)
   end
-  local view = hunks.compute(session)
-  local tab, wins, files_buf = create_layout()
+  return session, hunks.compute(session), can_write
+end
+
+--- Async body of `M.open` and `M.switch`.
+---@param to? string root of the worktree to review; the one at the cwd without it
+---@param name? string
+function M._open(to, name)
+  local root = to or session_mod.root()
+  if not root then
+    error("not inside a git repository", 0)
+  end
+  local ok, session, view, can_write = pcall(prepare, root)
+  if not ok then
+    -- Holding on to the lock would keep other Neovims out for nothing.
+    lock.release(root)
+    error(session, 0)
+  end
+  -- Only now: when the other worktree can't be opened, this review stays.
+  M.close()
+  local tab, wins, files_buf = create_layout(to)
   W = {
     root = root,
     session = session,
@@ -1353,6 +1443,8 @@ function M._open()
     showing = false,
     watchers = {},
     augroup = api.nvim_create_augroup("iz.workspace", { clear = true }),
+    cwd = to,
+    name = name,
   }
   -- Git replaces the index through a rename, so watch its directory.
   local index = git.git_path(root, "index")

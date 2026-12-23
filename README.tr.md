@@ -83,6 +83,21 @@ Diff neyin değiştiğini gösterir; nedenini sadece agent bilir. Büyük bir i�
 
 `:Iz`'de özeti olan dosyanın diff'inin iki tarafının üstünde "agent says" etiketli bir şerit çıkar. Bu agent'ın iddiasıdır, hüküm değil: kodu yine de oku. Özetten sonra dosya değişirse şerit "outdated" der. Özeti olmayan dosyada şerit çıkmaz. Hiç göstermemek için `summary_height = 0`.
 
+## Worktree'ler
+
+Agent'ları paralel, her birini kendi [git worktree](https://git-scm.com/docs/git-worktree)'sinde mi çalıştırıyorsun? Hepsini tek Neovim'den review et. Dosya listesinde `w`, diff'te `<leader>iw` ya da `:Iz worktrees` deponun bütün worktree'lerini listeler, seni bekleyenler en üstte:
+
+```
+   feat/login  6 files  +120 -14  2 replies · 4 hunks left
+   fix/anchor  2 files  +18 -3    2 hunks left · agent finished
+ ● main        3 files  +42 -8    ✓ all staged
+   feat/send   9 files            no session
+```
+
+`<CR>` review'u oraya taşır: dosyalar, diff ve yorumlar o worktree'nindir. Sekmenin klasörü de değişir, böylece dosya seçiciler ve grep doğru kodda arar. Her worktree'nin kendi Session'ı vardır, gidip gelmek hiçbir şeyi kaybettirmez. Session'ı olmayan birini seçmek yeni bir Session başlatır.
+
+Bakmadığın bir worktree'de agent işini bitirince iz hangisi olduğunu söyler. Bu, iz'de en az bir kez açtığın worktree'lerde çalışır.
+
 ## Tuşlar
 
 | Nerede | Tuş | İşlem |
@@ -93,6 +108,7 @@ Diff neyin değiştiğini gösterir; nedenini sadece agent bilir. Büyük bir i�
 | | `c` | dosyaya yorum yaz |
 | | `f` | "sadece unstaged" filtresini aç/kapat |
 | | `p` | yorum paneline git (panelin içindeyken: kapat) |
+| | `w` | başka bir worktree'yi review et |
 | | `R` / `q` | yenile / kapat |
 | Her yerde | `?` (diff'te: `<leader>i?`) | bu penceredeki tuşları listele |
 | Diff | `]h` / `[h` | sonraki / önceki hunk (sonraki dosyaya geçer) |
@@ -103,6 +119,7 @@ Diff neyin değiştiğini gösterir; nedenini sadece agent bilir. Büyük bir i�
 | | `<leader>ik` | bu satırdaki yorumun thread'ini oku |
 | | `<leader>il` | dosya listesine dön |
 | | `<leader>if` / `ip` / `iq` | filtre / panele git / kapat |
+| | `<leader>iw` | başka bir worktree'yi review et |
 | Panel | `<CR>` | thread'i (konuşmanın tamamı) aç ve kodunu göster |
 | | `a` | cevap yaz |
 | | `r` / `i` / `o` | çözüldü / yok say / yeniden aç |
@@ -112,13 +129,14 @@ Diff neyin değiştiğini gösterir; nedenini sadece agent bilir. Büyük bir i�
 | Thread | `a` / `r` / `i` / `o` | cevap yaz / çözüldü / yok say / yeniden aç |
 | | `s` | gönder (co-reviewer önerileri) |
 | | `q` / `<Esc>` | kapat |
+| Worktree'ler | `<CR>` / `R` / `q` | review et / yenile / kapat |
 | Yorum editörü | `<C-s>` ya da `:w` | kaydet |
 | | `q` | vazgeç |
 | | `<C-v>` (insert) | ekran görüntüsü yapıştır (görüntü yoksa normal `<C-v>`) |
 
 Dosya listesinin başlığı ilerlemeyi gösterir: stage'lenen hunk sayısı / toplam ve açık yorumlar. Listede imleçle gezinirken her dosya diff'te görünür, sen listede kalırsın; `<CR>` dosyanın içine geçer. Kapatmak için `preview_on_move = false`.
 
-Diff penceresindeki tuşlar `<leader>i` ile başlar, çünkü sağ taraf senin gerçek dosyandır ve düzenlenebilir kalır. Kendi düzenlemelerin de agent'ınkiler gibi Unstaged olarak görünür. `<leader>if`, `ip`, `il` ve `iq` dosya listesinde ve panelde de çalışır.
+Diff penceresindeki tuşlar `<leader>i` ile başlar, çünkü sağ taraf senin gerçek dosyandır ve düzenlenebilir kalır. Kendi düzenlemelerin de agent'ınkiler gibi Unstaged olarak görünür. `<leader>if`, `ip`, `il`, `iw` ve `iq` dosya listesinde ve panelde de çalışır.
 
 Review sırasında kod okumak: diff penceresinden `gd`, `:edit` ya da bir dosya seçici, dosyayı review'un hemen yanındaki bir okuma sekmesinde, imleç hedefteyken açar. Diff olduğu gibi kalır; `gT` ya da `:Iz` seni geri götürür. Sonraki atlamalar aynı okuma sekmesini kullanır.
 
@@ -128,6 +146,7 @@ Review sırasında kod okumak: diff penceresinden `gd`, `:edit` ya da bir dosya 
 | --- | --- |
 | `:Iz` | çalışma alanını açar, aktif Session yoksa yenisini başlatır |
 | `:Iz comment` | Session'ın tamamına yorum yazar (ekran görüntüsü eklenebilir) |
+| `:Iz worktrees` | deponun worktree'lerini listeler, seçtiğini review'a açar |
 | `:Iz history` | geçmiş Session'ları ve thread'lerini gösterir |
 | `:IzDone` | Session'ı kapatır; açık yorumlar onayından sonra yok sayılır |
 | `:IzExport` | Brief'i herhangi bir agent için kopyalar |
@@ -148,15 +167,17 @@ require("iz").setup({
   keymaps = {
     paste_image = "<C-v>",
     files = { open = "<CR>", stage = "s", unstage = "u", discard = "x", undo_discard = "U",
-              toggle_filter = "f", comment = "c", toggle_panel = "p", refresh = "R", close = "q",
-              help = "?" },
+              toggle_filter = "f", comment = "c", toggle_panel = "p", refresh = "R",
+              worktrees = "w", close = "q", help = "?" },
     diff = { stage = "<leader>is", unstage = "<leader>iu", discard = "<leader>ix",
              undo_discard = "<leader>iU", toggle_filter = "<leader>if", comment = "<leader>ic",
              comment_hunk = "<leader>iC", open_thread = "<leader>ik",
              toggle_panel = "<leader>ip", focus_files = "<leader>il",
-             next_hunk = "]h", prev_hunk = "[h", close = "<leader>iq", help = "<leader>i?" },
+             next_hunk = "]h", prev_hunk = "[h", worktrees = "<leader>iw",
+             close = "<leader>iq", help = "<leader>i?" },
     panel = { jump = "<CR>", reply = "a", resolve = "r", ignore = "i", reopen = "o",
               send = "s", ignore_suggestions = "I", move = "m", close = "q", help = "?" },
+    worktrees = { open = "<CR>", refresh = "R", close = "q" },
   },
 })
 ```

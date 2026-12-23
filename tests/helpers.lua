@@ -60,6 +60,17 @@ function H.repo(files)
   return root
 end
 
+--- A linked worktree of `root` on a new branch, next to it unless `path` is given.
+---@param root string
+---@param branch string
+---@param path? string
+---@return string worktree
+function H.worktree(root, branch, path)
+  path = path or (root .. "-" .. branch:gsub("/", "-"))
+  H.git(root, { "worktree", "add", "-q", "-b", branch, path })
+  return assert(vim.uv.fs_realpath(path))
+end
+
 --- Lines `1..n` joined, handy for multi-hunk files.
 ---@param n integer
 ---@param edit? table<integer, string>

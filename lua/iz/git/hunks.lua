@@ -2,6 +2,7 @@
 -- classified Staged or Unstaged by comparing against index -> working tree.
 local diff = require("iz.git.diff")
 local git = require("iz.git")
+local storage = require("iz.storage")
 local trees = require("iz.git.trees")
 
 local M = {}
@@ -131,6 +132,19 @@ local function build_file(file, unstaged, staged, kind)
   return view
 end
 
+--- Whether `path` is another worktree of this repository, checked out inside
+--- this one (`.claude/worktrees/x`). Git sees it as an untracked embedded
+--- repository; it has a review of its own and must never be staged here.
+---@param root string
+---@param path string
+function M.is_worktree(root, path)
+  local link = root .. "/" .. path:gsub("/$", "") .. "/.git"
+  local stat = vim.uv.fs_stat(link)
+  -- A submodule's `.git` file points into `modules/` instead.
+  local content = stat and stat.type == "file" and storage.read_file(link)
+  return content ~= nil and content ~= false and content:find("/worktrees/[^/]+%s*$") ~= nil
+end
+
 --- Async: call inside `async.run`.
 ---@param session iz.Session
 ---@param paths? string[] Limit to these paths.
@@ -143,6 +157,9 @@ function M.compute(session, paths)
   local staged = M.diff_trees(root, data.base, t.index, paths)
 
   local view = { trees = t, files = {}, by_path = {} }
+  session_files = vim.tbl_filter(function(f)
+    return not (f.status == "added" and M.is_worktree(root, f.path))
+  end, session_files)
   for _, f in ipairs(session_files) do
     local u = unstaged[f.path]
     local kind = ({ added = "A", deleted = "D", modified = "M" })[f.status]

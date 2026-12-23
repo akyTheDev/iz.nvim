@@ -49,6 +49,38 @@ function M.yield_to_loop()
   end)
 end
 
+--- Runs `fn` on every item at the same time and returns the results in order.
+--- The first error is raised once every item has finished.
+---@generic T, R
+---@param items T[]
+---@param fn fun(item: T): R
+---@return R[]
+function M.map(items, fn)
+  if #items == 0 then
+    return {}
+  end
+  local results, left, failed = {}, #items, nil
+  M.await(function(resume)
+    for i, item in ipairs(items) do
+      M.run(function()
+        return fn(item)
+      end, function(err, result)
+        failed = failed or err
+        results[i] = result
+        left = left - 1
+        if left == 0 then
+          -- Items that never awaited finish before the caller has suspended.
+          vim.schedule(resume)
+        end
+      end)
+    end
+  end)
+  if failed then
+    error(failed, 0)
+  end
+  return results
+end
+
 --- Runs `fn` to completion and returns its result. Blocks; meant for tests.
 ---@param fn fun(): any
 ---@param timeout? integer
