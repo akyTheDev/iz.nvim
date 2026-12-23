@@ -243,7 +243,3 @@ make test
 ```
 
 Alan dili [CONTEXT.md](CONTEXT.md) dosyasında, katkı verenler ve agent'lar için kurallar [AGENTS.md](AGENTS.md) dosyasında (ikisi de İngilizce).
-
-## Logo
-
-z, Neovim'in N'sinin yan yatmış hâli; sıfırdan çizildi ve renkleri değiştirildi. [Neovim](https://neovim.io) logosu Jason Long'a ait, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). iz.nvim'in Neovim projesiyle resmî bir bağı yok.

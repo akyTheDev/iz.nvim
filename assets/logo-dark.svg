@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="16 16 96 96" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="17 11 106 106" role="img">
   <title>iz.nvim</title>
-  <path fill="#ECEBE6" d="M16 57L29 44H35V112H16ZM16 29L29 16H35V35H16Z"/>
-  <path fill="#4FA544" d="M46 57L59 44H112V67L74 93H112V99L99 112H46V89L84 63H46Z"/>
+  <path fill="#ECEBE6" d="M18 37H72L59.4 55H18ZM68.6 99H110V117H56Z"/>
+  <path fill="#4FA544" d="M80 37H104L48 117H24ZM98.2 11H122.2L109.6 29H85.6Z"/>
 </svg>
