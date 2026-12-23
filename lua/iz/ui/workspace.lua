@@ -19,6 +19,7 @@ local inline = require("iz.ui.inline")
 local lock = require("iz.storage.lock")
 local ops = require("iz.git.ops")
 local panel = require("iz.ui.panel")
+local queue = require("iz.session.queue")
 local session_mod = require("iz.session")
 local storage = require("iz.storage")
 local summary_mod = require("iz.summary")
@@ -48,6 +49,7 @@ local M = {}
 ---@field reading_hint? boolean The reading tab was explained once.
 ---@field watchers uv.uv_fs_event_t[]
 ---@field augroup integer
+---@field flow? iz.QueuePos Where the user is in the queue of what waits for them.
 ---@field cwd? string Tab-local directory, set when the review moved to another worktree.
 ---@field name? string Its branch, shown in the title then.
 ---@field suggested? boolean The "looks done" hint was shown for the current state.
@@ -228,6 +230,9 @@ local function ingest(quiet)
     end
   end
   local result = inbox.ingest(W.session)
+  if result.replies > 0 then
+    W.flow = nil -- fresh Replies come first
+  end
   local msg = inbox.summary(result)
   if msg and not quiet then
     local problem = #result.failed > 0 or #result.unknown > 0
@@ -600,7 +605,8 @@ local function hunks_under_cursor()
 end
 
 ---@param fn fun(session: iz.Session, path: string, hunk: iz.Hunk)
-local function hunk_action(fn)
+---@param after? fun(path: string, last: iz.Hunk) runs once the workspace is redrawn
+local function hunk_action(fn, after)
   return function()
     if not writable() then
       return
@@ -623,6 +629,9 @@ local function hunk_action(fn)
       end
       reload(right)
       refresh()
+      if after and M.get() and W.session == session then
+        after(path, targets[#targets])
+      end
     end)
   end
 end
@@ -1042,14 +1051,20 @@ local function open_thread(c)
     resolve = set_status("resolved"),
     ignore = set_status("ignored"),
     reopen = set_status("open"),
+    next = function()
+      M.actions.next_waiting()
+    end,
   })
 end
 
 --- Opens the thread, with the diff behind it moved to the Comment's code.
-function M.actions.panel_jump()
-  local c = comment_under_cursor()
-  if not c then
-    return
+---@param c iz.Comment
+local function show_comment(c)
+  -- Going on from here means going on after this Comment.
+  for _, item in ipairs(queue.build(W.session, files_ui.sort(W.view.files))) do
+    if item.comment == c then
+      W.flow = item
+    end
   end
   if not c.file then
     open_thread(c)
@@ -1072,6 +1087,73 @@ function M.actions.panel_jump()
     end)
   end)
 end
+
+function M.actions.panel_jump()
+  local c = comment_under_cursor()
+  if c then
+    show_comment(c)
+  end
+end
+
+--- A place among the Hunks, in queue terms.
+---@param path? string
+---@param line integer
+---@return iz.QueuePos?
+local function hunk_position(path, line)
+  for i, f in ipairs(files_ui.sort(W.view.files)) do
+    if f.path == path then
+      return { group = queue.HUNK, file = i, line = line }
+    end
+  end
+end
+
+---@param items iz.QueueItem[]
+---@param from? iz.QueuePos
+local function go_next(items, from)
+  local item = queue.next(items, from)
+  if not item then
+    local n = #vim.tbl_filter(comments.awaiting_agent, W.session.data.comments)
+    local rest = n > 0 and (" · %s with the agent"):format(util.plural(n, "comment")) or ""
+    notify("nothing waits for you" .. rest)
+    return
+  end
+  W.flow = item
+  if item.comment then
+    show_comment(item.comment)
+    return
+  end
+  job(function()
+    exclusive(function()
+      if item.path ~= W.path or not intact() then
+        show(item.path)
+      end
+      local max = api.nvim_buf_line_count(api.nvim_win_get_buf(W.wins.right))
+      api.nvim_set_current_win(W.wins.right)
+      api.nvim_win_set_cursor(W.wins.right, { math.min(item.line, max), 0 })
+      vim.cmd("normal! zz")
+    end)
+  end)
+end
+
+--- Goes to the next thing that waits for the user: the agent's Replies, then
+--- Suggestions, then Unstaged Hunks, and around again.
+function M.actions.next_waiting()
+  local items = queue.build(W.session, files_ui.sort(W.view.files))
+  local from = W.flow
+  local win = api.nvim_get_current_win()
+  local in_diff = win == W.wins.left or win == W.wins.right
+  local place = from or items[1]
+  -- Among Hunks the cursor says where the user is, not the last stop.
+  if in_diff and place and place.group == queue.HUNK then
+    from = hunk_position(W.path, vim.fn.line(".", W.wins.right))
+  end
+  go_next(items, from)
+end
+
+M.actions.stage_next = hunk_action(ops.stage_hunk, function(path, last)
+  local items = queue.build(W.session, files_ui.sort(W.view.files))
+  go_next(items, hunk_position(path, math.max(last.new_start, 1)))
+end)
 
 --- Opens the thread of the Comment on the cursor line of a diff window.
 function M.actions.open_thread()
@@ -1172,6 +1254,8 @@ function map_diff_keys(buf)
   bufmap(buf, k.open_thread, M.actions.open_thread, "open the comment thread on this line")
   bufmap(buf, k.toggle_panel, M.actions.toggle_panel, "toggle comment panel")
   bufmap(buf, k.focus_files, M.actions.focus_files, "go to the file list")
+  bufmap(buf, k.next_waiting, M.actions.next_waiting, "next thing waiting for you")
+  bufmap(buf, k.stage_next, M.actions.stage_next, "stage hunk, go to the next", { "n", "x" })
   bufmap(buf, k.next_hunk, M.actions.next_hunk, "next hunk")
   bufmap(buf, k.prev_hunk, M.actions.prev_hunk, "previous hunk")
   bufmap(buf, k.worktrees, M.actions.worktrees, "review another worktree")
@@ -1204,6 +1288,7 @@ local function map_workspace_keys(buf)
   bufmap(buf, k.toggle_filter, M.actions.toggle_filter, "toggle unstaged-only filter")
   bufmap(buf, k.toggle_panel, M.actions.toggle_panel, "toggle comment panel")
   bufmap(buf, k.focus_files, M.actions.focus_files, "go to the file list")
+  bufmap(buf, k.next_waiting, M.actions.next_waiting, "next thing waiting for you")
   bufmap(buf, k.worktrees, M.actions.worktrees, "review another worktree")
   bufmap(buf, k.close, M.close, "close workspace")
 end

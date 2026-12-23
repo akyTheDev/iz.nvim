@@ -42,6 +42,7 @@ lua/iz/
   ui/files.lua       file list rendering (pure: render() returns lines + highlights)
   ui/highlights.lua  highlight groups (all `default = true`) and the shared namespace
   session/comments.lua  Comment / Reply model; Status and Claim rules
+  session/queue.lua     what waits for the user, in review order (pure)
   session/anchor.lua    capture and relocation of Anchors (exact match only)
   ui/editor.lua      comment/reply editor: context on top, `iz-comment` input, templates below
   ui/inline.lua      open comments as virtual lines in the diff

@@ -85,6 +85,10 @@ its first hunk; the cursor stays in the list (`preview_on_move`).
   ?             list these keys
 
 Diff windows ~
+  <leader>in    next thing waiting for you: the agent's Replies, then
+                Suggestions, then Unstaged Hunks, then around again. Hunks
+                with a Comment the agent hasn't answered are skipped.
+  <leader>iS    stage the hunk and go to the next thing waiting
   ]h  [h        next / previous hunk, continuing into the next file
   <leader>is    stage the hunk (visual: every hunk in the range)
   <leader>iu    unstage the hunk
@@ -101,8 +105,8 @@ Diff windows ~
   <leader>iq    close the workspace
   <leader>i?    list these keys
 
-`<leader>if`, `<leader>ip`, `<leader>il`, `<leader>iw` and `<leader>iq` work
-in every iz window, including the file list and the panel.
+`<leader>in`, `<leader>if`, `<leader>ip`, `<leader>il`, `<leader>iw` and
+`<leader>iq` work in every iz window, including the file list and the panel.
 
 Panel ~
   <CR>          open the thread and show its code behind it
@@ -121,6 +125,7 @@ only show the start of each message.
   s             send (Suggestions only)
   a             reply
   r  i  o       resolve / ignore / reopen
+  <leader>in    go to the next thing waiting for you
   q  <Esc>      close
 
 Reading tab                                                   *iz-reading-tab*

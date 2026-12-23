@@ -20,6 +20,8 @@ local SECTIONS = {
     { "close", "close the workspace" },
   },
   diff = {
+    { "next_waiting", "next thing waiting for you: replies, suggestions, hunks" },
+    { "stage_next", "stage the hunk and go to the next thing waiting" },
     { "next_hunk", "next hunk, then the next file" },
     { "prev_hunk", "previous hunk" },
     { "stage", "stage the hunk (visual: every hunk in range)" },

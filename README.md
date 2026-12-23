@@ -111,7 +111,9 @@ When an agent finishes in a worktree you aren't looking at, iz says which. This 
 | | `w` | review another worktree |
 | | `R` / `q` | refresh / close |
 | Everywhere | `?` (diff: `<leader>i?`) | list the keys of this window |
-| Diff | `]h` / `[h` | next / previous hunk (continues into the next file) |
+| Diff | `<leader>in` | next thing waiting for you |
+| | `<leader>iS` | stage the hunk and go to the next thing waiting |
+| | `]h` / `[h` | next / previous hunk (continues into the next file) |
 | | `<leader>is` / `iu` / `ix` | stage / unstage / discard hunk (visual: every hunk in range) |
 | | `<leader>iU` | undo the last discard |
 | | `<leader>ic` | comment on the line (visual: on the range) |
@@ -137,7 +139,9 @@ When an agent finishes in a worktree you aren't looking at, iz says which. This 
 
 The file list's title keeps score: hunks staged out of all, and open comments. Moving the cursor through the list shows each file in the diff while you stay in the list; `<CR>` moves into it. Turn this off with `preview_on_move = false`.
 
-Diff-window keys use `<leader>i` because the right side is your real file and stays editable. Your own edits show up as Unstaged like the agent's. `<leader>if`, `ip`, `il`, `iw` and `iq` also work in the file list and the panel.
+Diff-window keys use `<leader>i` because the right side is your real file and stays editable. Your own edits show up as Unstaged like the agent's. `<leader>in`, `if`, `ip`, `il`, `iw` and `iq` also work in the file list and the panel.
+
+Two keys are enough for most of a review. `<leader>in` takes you to the next thing that waits for you: the agent's replies first, then co-reviewer suggestions, then hunks you haven't approved. `<leader>iS` stages the hunk and moves on. Hunks you commented on are skipped until the agent answers; anything you pass over comes around again. `<leader>in` works inside a thread too.
 
 Reading code while reviewing: `gd`, `:edit` or a file picker from a diff window opens the file in a reading tab, right after the review, with the cursor on the target. The diff stays as it was; `gT` or `:Iz` takes you back. Later jumps reuse the same reading tab.
 
@@ -175,6 +179,7 @@ require("iz").setup({
     diff = { stage = "<leader>is", unstage = "<leader>iu", discard = "<leader>ix",
              undo_discard = "<leader>iU", toggle_filter = "<leader>if", comment = "<leader>ic",
              comment_hunk = "<leader>iC", open_thread = "<leader>ik",
+             next_waiting = "<leader>in", stage_next = "<leader>iS",
              toggle_panel = "<leader>ip", focus_files = "<leader>il",
              next_hunk = "]h", prev_hunk = "[h", worktrees = "<leader>iw",
              close = "<leader>iq", help = "<leader>i?" },

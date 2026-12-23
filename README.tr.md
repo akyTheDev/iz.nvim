@@ -111,7 +111,9 @@ Bakmadığın bir worktree'de agent işini bitirince iz hangisi olduğunu söyle
 | | `w` | başka bir worktree'yi review et |
 | | `R` / `q` | yenile / kapat |
 | Her yerde | `?` (diff'te: `<leader>i?`) | bu penceredeki tuşları listele |
-| Diff | `]h` / `[h` | sonraki / önceki hunk (sonraki dosyaya geçer) |
+| Diff | `<leader>in` | seni bekleyen sıradaki işe git |
+| | `<leader>iS` | hunk'ı stage'le ve seni bekleyen sıradaki işe geç |
+| | `]h` / `[h` | sonraki / önceki hunk (sonraki dosyaya geçer) |
 | | `<leader>is` / `iu` / `ix` | hunk'ı stage'le / unstage'le / at (visual: aralıktaki tüm hunk'lar) |
 | | `<leader>iU` | son atmayı geri al |
 | | `<leader>ic` | satıra yorum yaz (visual: aralığa) |
@@ -137,7 +139,9 @@ Bakmadığın bir worktree'de agent işini bitirince iz hangisi olduğunu söyle
 
 Dosya listesinin başlığı ilerlemeyi gösterir: stage'lenen hunk sayısı / toplam ve açık yorumlar. Listede imleçle gezinirken her dosya diff'te görünür, sen listede kalırsın; `<CR>` dosyanın içine geçer. Kapatmak için `preview_on_move = false`.
 
-Diff penceresindeki tuşlar `<leader>i` ile başlar, çünkü sağ taraf senin gerçek dosyandır ve düzenlenebilir kalır. Kendi düzenlemelerin de agent'ınkiler gibi Unstaged olarak görünür. `<leader>if`, `ip`, `il`, `iw` ve `iq` dosya listesinde ve panelde de çalışır.
+Diff penceresindeki tuşlar `<leader>i` ile başlar, çünkü sağ taraf senin gerçek dosyandır ve düzenlenebilir kalır. Kendi düzenlemelerin de agent'ınkiler gibi Unstaged olarak görünür. `<leader>in`, `if`, `ip`, `il`, `iw` ve `iq` dosya listesinde ve panelde de çalışır.
+
+Review'un çoğu için iki tuş yeter. `<leader>in` seni bekleyen sıradaki işe götürür: önce agent'ın cevapları, sonra co-reviewer önerileri, sonra onaylamadığın hunk'lar. `<leader>iS` hunk'ı stage'ler ve ilerler. Yorum yazdığın hunk'lar agent cevap verene kadar atlanır; geçtiğin işler sonra yeniden karşına çıkar. `<leader>in` thread içinde de çalışır.
 
 Review sırasında kod okumak: diff penceresinden `gd`, `:edit` ya da bir dosya seçici, dosyayı review'un hemen yanındaki bir okuma sekmesinde, imleç hedefteyken açar. Diff olduğu gibi kalır; `gT` ya da `:Iz` seni geri götürür. Sonraki atlamalar aynı okuma sekmesini kullanır.
 
@@ -175,6 +179,7 @@ require("iz").setup({
     diff = { stage = "<leader>is", unstage = "<leader>iu", discard = "<leader>ix",
              undo_discard = "<leader>iU", toggle_filter = "<leader>if", comment = "<leader>ic",
              comment_hunk = "<leader>iC", open_thread = "<leader>ik",
+             next_waiting = "<leader>in", stage_next = "<leader>iS",
              toggle_panel = "<leader>ip", focus_files = "<leader>il",
              next_hunk = "]h", prev_hunk = "[h", worktrees = "<leader>iw",
              close = "<leader>iq", help = "<leader>i?" },

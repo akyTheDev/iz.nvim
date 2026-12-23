@@ -56,6 +56,7 @@ end
 ---@field ignore fun(c: iz.Comment)
 ---@field reopen fun(c: iz.Comment)
 ---@field send fun(c: iz.Comment)
+---@field next fun(c: iz.Comment)
 
 ---@param c iz.Comment
 ---@param actions iz.ThreadActions
@@ -85,6 +86,7 @@ function M.open(c, actions)
   local height = math.min(max_height, math.max(rows + 1, math.floor(vim.o.lines * size.height)))
 
   local k = config.options.keymaps.panel
+  local next_key = config.options.keymaps.diff.next_waiting
   local hints = {}
   local send = comments.suggested(c) and k.send or nil
   for _, h in ipairs({
@@ -93,6 +95,7 @@ function M.open(c, actions)
     { k.resolve, "resolve" },
     { k.ignore, "ignore" },
     { k.reopen, "reopen" },
+    { next_key, "next" },
     { "q", "close" },
   }) do
     if h[1] and h[1] ~= "" then
@@ -147,6 +150,7 @@ function M.open(c, actions)
   map(k.resolve, actions.resolve)
   map(k.ignore, actions.ignore)
   map(k.reopen, actions.reopen)
+  map(next_key, actions.next)
   vim.keymap.set("n", "q", close, o)
   vim.keymap.set("n", "<Esc>", close, o)
   return win

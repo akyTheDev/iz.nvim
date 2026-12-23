@@ -242,6 +242,106 @@ T["next hunk jumps within the file and then to the next file"] = function()
   H.eq(api.nvim_win_get_cursor(ws.wins.right)[1], 4)
 end
 
+T["flow"] = MiniTest.new_set()
+
+--- Two files with three Hunks: a.txt lines 2 and 15, b.txt line 4.
+local function three_hunks()
+  local root = H.repo({ ["a.txt"] = H.lines(20), ["b.txt"] = H.lines(5) })
+  H.write(root, "a.txt", H.lines(20, { [2] = "two", [15] = "fifteen" }))
+  H.write(root, "b.txt", H.lines(5, { [4] = "four" }))
+  return open(root)
+end
+
+local function press(keys)
+  api.nvim_feedkeys(api.nvim_replace_termcodes(keys, true, false, true), "x", false)
+  wait()
+end
+
+--- File and line under review, or the title of the open thread.
+local function place(ws)
+  local float = api.nvim_win_get_config(0)
+  if float.relative ~= "" then
+    return vim.trim(float.title[1][1])
+  end
+  return ws.path .. ":" .. api.nvim_win_get_cursor(ws.wins.right)[1]
+end
+
+T["flow"]["stage-and-go walks through every hunk without leaving the diff"] = function()
+  local ws = three_hunks()
+  local comments = require("iz.session.comments")
+  press("\\in")
+  H.eq({ place(ws), api.nvim_get_current_win() == ws.wins.right }, { "a.txt:2", true })
+  press("\\iS")
+  H.eq({ place(ws), ws.view.by_path["a.txt"].staged }, { "a.txt:15", 1 })
+  -- Skipped, not staged: it comes around again.
+  press("\\in")
+  H.eq(place(ws), "b.txt:4")
+  press("\\iS")
+  H.eq({ place(ws), ws.view.by_path["b.txt"].staged }, { "a.txt:15", 1 })
+
+  -- Commented on: waits for the agent, so it is not offered again.
+  comments.add(ws.session, { scope = "line", file = "a.txt", side = "new", line = 15,
+    end_line = 15, body = "why?" })
+  local seen, original = {}, vim.notify
+  vim.notify = function(msg) ---@diagnostic disable-line: duplicate-set-field
+    seen[#seen + 1] = msg
+  end
+  press("\\in")
+  vim.notify = original
+  H.eq(seen, { "iz: nothing waits for you · 1 comment with the agent" })
+  H.eq(place(ws), "a.txt:15")
+end
+
+T["flow"]["stage-and-go keeps its place with the filter on, which hides staged files"] = function()
+  local root = H.repo({ ["a.txt"] = "a\n", ["b.txt"] = "b\n", ["c.txt"] = "c\n" })
+  for _, name in ipairs({ "a", "b", "c" }) do
+    H.write(root, name .. ".txt", name:upper() .. "\n")
+  end
+  local ws = open(root)
+  workspace.actions.toggle_filter()
+  wait()
+  press("\\in")
+  press("\\in")
+  H.eq(place(ws), "b.txt:1")
+  press("\\iS")
+  H.eq(place(ws), "c.txt:1")
+end
+
+T["flow"]["replies come first, then suggestions, then hunks"] = function()
+  local ws = three_hunks()
+  local comments = require("iz.session.comments")
+  local function on(line, body)
+    return comments.add(ws.session, { scope = "line", file = "a.txt", side = "new", line = line,
+      end_line = line, body = body })
+  end
+  local second, first, twin = on(9, "second"), on(5, "first"), on(9, "same line")
+  comments.add_suggestion(ws.session, { scope = "file", file = "b.txt", body = "look" })
+  -- Already among the hunks when the agent answers.
+  press("\\in")
+  for _, c in ipairs({ second, first, twin }) do
+    H.write(ws.root, ".iz/inbox/" .. c.id .. ".jsonl",
+      vim.json.encode({ id = c.id, claim = "addressed", note = c.id }) .. "\n")
+  end
+  workspace.refresh()
+  wait()
+
+  press("\\in")
+  H.eq(place(ws), "a.txt:5 · addressed · open")
+  -- Resolved in the thread; the next key works from where that leaves you.
+  press("r")
+  H.eq(first.status, "resolved")
+  press("\\in")
+  H.eq(place(ws), "a.txt:9 · addressed · open")
+  H.eq(vim.tbl_contains(api.nvim_buf_get_lines(0, 0, -1, false), "second"), true)
+  -- And from inside the thread, on to the other comment of that line.
+  press("\\in")
+  H.eq(vim.tbl_contains(api.nvim_buf_get_lines(0, 0, -1, false), "same line"), true)
+  press("\\in")
+  H.eq(place(ws), "b.txt · open")
+  press("\\in")
+  H.eq(place(ws), "a.txt:2")
+end
+
 T["the filter hides fully staged files and diffs against the index"] = function()
   local root = H.repo({ ["a.txt"] = "a\n", ["b.txt"] = "b\n" })
   H.write(root, "a.txt", "a\nA\n")
