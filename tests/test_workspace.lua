@@ -61,6 +61,19 @@ T["opens a tab with the file list and a diff of the first file"] = function()
   H.eq(api.nvim_buf_get_name(ws.files_buf), "iz://files")
 end
 
+T["opens on the first file left to review, in the list too"] = function()
+  local root = H.repo({ ["a.txt"] = "a\n", ["b.txt"] = "b\n" })
+  open(root)
+  H.write(root, "a.txt", "A\n")
+  H.write(root, "b.txt", "B\n")
+  H.git(root, { "add", "a.txt" })
+  workspace.close()
+  local ws = open(root)
+  H.eq(ws.path, "b.txt")
+  -- With the cursor elsewhere the preview would show that file instead.
+  H.eq(ws.line_paths[api.nvim_win_get_cursor(ws.wins.files)[1]], "b.txt")
+end
+
 T["? lists the keys of the window, as configured"] = function()
   local help = require("iz.ui.help")
   local config = require("iz.config")

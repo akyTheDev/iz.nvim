@@ -729,15 +729,20 @@ local function focus_hunk(first)
   api.nvim_set_current_win(W.wins.right)
 end
 
---- Back to the file list, on the file being shown.
-function M.actions.focus_files()
-  api.nvim_set_current_win(W.wins.files)
+--- Puts the file list's cursor on the file being shown.
+local function select_shown()
   for line, path in pairs(W.line_paths) do
     if path == W.path then
       api.nvim_win_set_cursor(W.wins.files, { line, 0 })
       return
     end
   end
+end
+
+--- Back to the file list, on the file being shown.
+function M.actions.focus_files()
+  api.nvim_set_current_win(W.wins.files)
+  select_shown()
 end
 
 function M.actions.open_under_cursor()
@@ -1554,6 +1559,7 @@ function M._open(to, name)
   map_panel_keys()
   show(first_path())
   draw_comments()
+  select_shown()
   suggest_done()
 
   api.nvim_create_autocmd("BufWinEnter", {
