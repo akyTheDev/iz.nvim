@@ -132,6 +132,7 @@ When an agent finishes in a worktree you aren't looking at, iz says which. This 
 | Worktrees | `<CR>` / `R` / `q` | review it / refresh / close |
 | Comment editor | `<C-s>` or `:w` | save |
 | | `q` | cancel |
+| | `<C-t>` + number | insert one of your `templates` |
 | | `<C-v>` (insert) | paste a screenshot (falls back to normal `<C-v>`) |
 
 The file list's title keeps score: hunks staged out of all, and open comments. Moving the cursor through the list shows each file in the diff while you stay in the list; `<CR>` moves into it. Turn this off with `preview_on_move = false`.
@@ -164,8 +165,10 @@ require("iz").setup({
   preview_on_move = true, -- the diff follows the cursor in the file list
   thread = { width = 0.6, height = 0.6 }, -- thread float, as a share of the screen
   editor = { width = 0.6, height = 0.3 }, -- comment editor: width, and height of the input
+  templates = {}, -- comments you write often, e.g. { "Add a test for this", "Simplify this" }
   keymaps = {
     paste_image = "<C-v>",
+    template = "<C-t>", -- then the template's number
     files = { open = "<CR>", stage = "s", unstage = "u", discard = "x", undo_discard = "U",
               toggle_filter = "f", comment = "c", toggle_panel = "p", refresh = "R",
               worktrees = "w", close = "q", help = "?" },
@@ -183,6 +186,8 @@ require("iz").setup({
 ```
 
 The comment editor shows what you're commenting on (the code, or the thread you reply to) above the input. Its buffer has its own filetype, `iz-comment`, highlighted as markdown, so completion plugins and language servers stay out of it; this affects only that buffer.
+
+Give `templates` the comments you keep writing: the editor lists the first nine under the input, and `<C-t>` followed by a number inserts one, ready to edit or save.
 
 Set a key to `""` to disable it. Highlight groups (`IzStaged`, `IzNewSinceApproval`, `IzComment`, `IzClaim`, `IzFloat`, `IzFloatBorder`, …) are defined with `default = true`, so your colorscheme can override them.
 

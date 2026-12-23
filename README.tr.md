@@ -132,6 +132,7 @@ Bakmadığın bir worktree'de agent işini bitirince iz hangisi olduğunu söyle
 | Worktree'ler | `<CR>` / `R` / `q` | review et / yenile / kapat |
 | Yorum editörü | `<C-s>` ya da `:w` | kaydet |
 | | `q` | vazgeç |
+| | `<C-t>` + numara | `templates` içinden hazır bir yorum ekle |
 | | `<C-v>` (insert) | ekran görüntüsü yapıştır (görüntü yoksa normal `<C-v>`) |
 
 Dosya listesinin başlığı ilerlemeyi gösterir: stage'lenen hunk sayısı / toplam ve açık yorumlar. Listede imleçle gezinirken her dosya diff'te görünür, sen listede kalırsın; `<CR>` dosyanın içine geçer. Kapatmak için `preview_on_move = false`.
@@ -164,8 +165,10 @@ require("iz").setup({
   preview_on_move = true, -- diff, dosya listesindeki imleci takip eder
   thread = { width = 0.6, height = 0.6 }, -- thread penceresi, ekranın oranı olarak
   editor = { width = 0.6, height = 0.3 }, -- yorum editörü: genişlik ve yazma alanının yüksekliği
+  templates = {}, -- sık yazdığın yorumlar, örneğin { "Bunun için test ekle", "Basitleştir" }
   keymaps = {
     paste_image = "<C-v>",
+    template = "<C-t>", -- ardından hazır yorumun numarası
     files = { open = "<CR>", stage = "s", unstage = "u", discard = "x", undo_discard = "U",
               toggle_filter = "f", comment = "c", toggle_panel = "p", refresh = "R",
               worktrees = "w", close = "q", help = "?" },
@@ -183,6 +186,8 @@ require("iz").setup({
 ```
 
 Yorum editörü, neye yorum yazdığını (kodu ya da cevap verdiğin thread'i) yazma alanının üstünde gösterir. Buffer'ın kendi dosya türü vardır, `iz-comment`; markdown olarak renklendirilir, böylece tamamlama eklentileri ve dil sunucuları ona karışmaz. Bu sadece o buffer'ı etkiler.
+
+Sürekli yazdığın yorumları `templates` listesine koy: editör ilk dokuzunu yazma alanının altında listeler, `<C-t>` ve ardından bir numara seçtiğini ekler. İstersen düzenler, istersen doğrudan kaydedersin.
 
 Bir tuşu kapatmak için `""` ver. Vurgu grupları (`IzStaged`, `IzNewSinceApproval`, `IzComment`, `IzClaim`, `IzFloat`, `IzFloatBorder`, …) `default = true` ile tanımlıdır, yani renk temaların bunları ezebilir.
 

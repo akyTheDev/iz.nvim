@@ -929,6 +929,79 @@ T["editor"]["a session comment has no context, only its title"] = function()
   vim.cmd("close")
 end
 
+T["editor"]["templates sit under the input and a number inserts one"] = function()
+  require("iz.config").setup({ templates = { "Add a test", "Two\nlines", "", "Simplify" } })
+  MiniTest.finally(function()
+    require("iz.config").setup()
+  end)
+  local root = H.repo({ ["a.txt"] = "a\n" })
+  H.write(root, "a.txt", "b\n")
+  local ws = open(root)
+  api.nvim_set_current_win(ws.wins.right)
+  local columns, lines = vim.o.columns, vim.o.lines
+  vim.o.columns, vim.o.lines = 120, 40
+  workspace.actions.comment_line()
+  local input = api.nvim_get_current_win()
+  local listed
+  for _, win in ipairs(other_floats()) do
+    local text = api.nvim_buf_get_lines(api.nvim_win_get_buf(win), 0, -1, false)
+    if text[1] == "1  Add a test" then
+      listed = win
+      H.eq(text, { "1  Add a test", "2  Two ⏎ lines", "3  Simplify" })
+    end
+  end
+  -- Right below the input, on its shared border.
+  local top = api.nvim_win_get_position(input)[1] + api.nvim_win_get_height(input) + 1
+  H.eq(api.nvim_win_get_position(listed)[1], top)
+
+  local function keys(k)
+    vim.cmd("stopinsert")
+    api.nvim_feedkeys(api.nvim_replace_termcodes(k, true, false, true), "x", false)
+  end
+  -- Real keys, in insert mode: fills the empty input, then adds at the cursor.
+  keys("i<C-t>2")
+  H.eq(api.nvim_buf_get_lines(0, 0, -1, false), { "Two", "lines" })
+  keys("A: <C-t>3")
+  H.eq(api.nvim_buf_get_lines(0, 0, -1, false), { "Two", "lines: Simplify" })
+  -- A number without a template changes nothing.
+  keys("<C-t>7")
+  keys("<C-t>x")
+  H.eq(api.nvim_buf_get_lines(0, 0, -1, false), { "Two", "lines: Simplify" })
+  keys("<C-s>")
+  H.eq(ws.session.data.comments[1].thread[1].body, "Two\nlines: Simplify")
+  H.eq({ api.nvim_win_is_valid(input), api.nvim_win_is_valid(listed) }, { false, false })
+  vim.o.columns, vim.o.lines = columns, lines
+end
+
+T["editor"]["every part fits a small screen"] = function()
+  local many = {}
+  for i = 1, 12 do
+    many[i] = "template " .. i
+  end
+  require("iz.config").setup({ templates = many })
+  MiniTest.finally(function()
+    require("iz.config").setup()
+  end)
+  local root = H.repo({ ["a.txt"] = H.lines(30) })
+  H.write(root, "a.txt", H.lines(30, { [2] = "two" }))
+  local ws = open(root)
+  local lines = vim.o.lines
+  vim.o.lines = 18
+  api.nvim_set_current_win(ws.wins.right)
+  vim.cmd("normal! ggVG")
+  workspace.actions.comment_line()
+  local bottom = 0
+  for _, win in ipairs(vim.list_extend(other_floats(), { api.nvim_get_current_win() })) do
+    H.eq(api.nvim_win_get_height(win) >= 1, true)
+    local row = api.nvim_win_get_position(win)[1]
+    bottom = math.max(bottom, row + api.nvim_win_get_height(win))
+  end
+  vim.o.lines = lines
+  H.eq(bottom < 18, true)
+  vim.cmd("stopinsert")
+  vim.cmd("close")
+end
+
 T["editor"]["takes its size from the screen"] = function()
   local root = H.repo({ ["a.txt"] = "a\n" })
   H.write(root, "a.txt", "b\n")

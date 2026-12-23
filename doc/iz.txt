@@ -160,6 +160,10 @@ off and language servers are detached in that buffer only. In insert mode <C-v> 
 into the Session's `assets/` directory; without an image it inserts the next
 key literally, as usual.
 
+The comments you write often can wait under the input: list them in
+`templates` (|iz-config|). <C-t> followed by a number inserts one at the
+cursor, or in place of an empty input. The first nine are used.
+
 Each Comment remembers the code it is attached to. When the code moves, the
 Comment follows it by exact match only. When the code is gone, the Comment is
 marked "lost" and stays open; use `m` in the panel to attach it again.
@@ -209,8 +213,10 @@ never reach the Brief.
       preview_on_move = true,
       thread = { width = 0.6, height = 0.6 },
       editor = { width = 0.6, height = 0.3 },
+      templates = {},          -- e.g. { "Add a test for this" }
       keymaps = {
         paste_image = "<C-v>",
+        template = "<C-t>",
         files = { ... },
         diff = { ... },
         panel = { ... },
