@@ -33,6 +33,7 @@ lua/iz/
   git/diff.lua       unified diff parser and patch builder
   git/trees.lua      Base snapshot and index/work-tree snapshots on a temp index
   git/hunks.lua      Session view: Hunks between Base and the work tree, Staged/Unstaged
+  git/worktrees.lua  every worktree and where its review stands (read-only)
   git/ops.lua        stage / unstage / discard / undo
   session/init.lua   session.json lifecycle (create, load, open, complete)
   storage/           .iz/ paths, atomic JSON, lock
@@ -41,11 +42,14 @@ lua/iz/
   ui/files.lua       file list rendering (pure: render() returns lines + highlights)
   ui/highlights.lua  highlight groups (all `default = true`) and the shared namespace
   session/comments.lua  Comment / Reply model; Status and Claim rules
+  session/changes.lua   the commented file as it was, compared with the working tree
+  session/queue.lua     what waits for the user, in review order (pure)
   session/anchor.lua    capture and relocation of Anchors (exact match only)
-  ui/editor.lua      comment/reply editor: context on top, `iz-comment` input, no completion
+  ui/editor.lua      comment/reply editor: context on top, `iz-comment` input, templates below
   ui/inline.lua      open comments as virtual lines in the diff
   ui/panel.lua       comment panel rendering (pure render + draw): a summary per Comment
   ui/thread.lua      a Comment's whole thread in a float, with reply/resolve keys
+  ui/worktrees.lua   the worktree list float (pure render + open)
   ui/help.lua        `?`: the keys of the current window, read from config
   ui/format.lua      labels shared by panel, inline and thread (location, "line changed")
   clipboard.lua      clipboard image -> PNG file
@@ -54,7 +58,7 @@ lua/iz/
   coreview.lua       parses .iz/coreview/*.jsonl into Co-reviewer Suggestions
   summary.lua        parses .iz/summaries/*.jsonl into per-file Summaries; outdated check
   claude.lua         installs/removes the /iz, /iz-coreview and /iz-summary skills and the Stop hook
-  signal.lua         watches .iz/stop (written by the Stop hook)
+  signal.lua         watches .iz/stop of every worktree (written by the Stop hook)
   lifecycle.lua      :IzDone and session history
   health.lua         :checkhealth iz
   version.lua        the release version, bumped by release-please
@@ -69,7 +73,8 @@ tests/               test_*.lua (mini.test) + helpers.lua
 - **The user's index changes only on an explicit stage or unstage.** Anything that needs a tree (snapshots, diffs) works on a temp index via `GIT_INDEX_FILE`, see `git/trees.lua`. A temp index must keep the original index's mtime, or git trusts stale stat data and misses same-size edits (racy git).
 - **Never edit the user's Claude Code config by hand-rolled string edits.** `claude.lua` parses `settings.json`, adds or removes only entries marked `# iz.nvim`, keeps a `.bak`, and refuses invalid JSON. Hook commands must exit 0 with no output: anything else changes Claude's behaviour.
 - **Async UI work must not race.** Anything that awaits and then replaces shared state (`W.view`, the file shown) runs inside `exclusive()` in `workspace.lua`. It is not re-entrant: call `show()` from inside it, never `exclusive()` again.
-- **One writer per file.** Neovim writes `session.json` (atomically, through `storage.write_json`); the agent writes only to `.iz/inbox/` and `.iz/summaries/`, and the Co-reviewer only to `.iz/coreview/`. Keep it that way. A read-only Neovim re-reads `session.json` instead of trusting its copy, and reloads it when it takes the lock over. Only the lock owner consumes `.iz/stop`.
+- **One writer per file.** Neovim writes `session.json` (atomically, through `storage.write_json`); the agent writes only to `.iz/inbox/` and `.iz/summaries/`, and the Co-reviewer only to `.iz/coreview/`. Keep it that way. A read-only Neovim re-reads `session.json` instead of trusting its copy, and reloads it when it takes the lock over. Only the lock owner consumes `.iz/stop`; a signal from a worktree that isn't under review is reported and left in place.
+- **Looking at a worktree changes nothing in it.** The worktree list takes no lock, starts no Session and consumes no inbox file (`inbox.peek`).
 - **Ids come from `util.random_hex`**, not `math.random`, which starts from the same seed in every Neovim.
 - **Approval lives in the git index.** Staged means approved. Don't add a "reviewed" flag: it would drift from what the user actually commits.
 - **Refuse stale operations.** Hunk ops recompute the file and fail with `ops.STALE` rather than apply a patch to code the user hasn't seen.
@@ -78,7 +83,7 @@ tests/               test_*.lua (mini.test) + helpers.lua
 - **Something staged before a Session opens is part of its Base**, not an approval. Tests that need a Staged hunk must open the Session first, then stage.
 - **Status changes only through `comments.set_status`**, and only from user actions. Agent input goes through `comments.agent_reply`, which can't touch Status. A Claim is derived from the last message; never store it separately.
 - **The Brief is a token budget.** Only Comments waiting for the agent, grouped by file, one line each; snippets only for lost Anchors and deleted lines; from a thread only the agent's last note and the reviewer's latest message. Any change to its format needs a test in `test_brief.lua` that pins the exact text.
-- **Agent input is untrusted data.** Validate every inbox line (id exists, claim is one of three); never let it change Status, files, or anything outside the thread. The same goes for the Co-reviewer: its lines only add Suggestions, to files inside the repository and outside `.iz/`.
+- **Agent input is untrusted data.** Validate every inbox line (id exists, claim is one of four); never let it change Status, files, or anything outside the thread. The same goes for the Co-reviewer: its lines only add Suggestions, to files inside the repository and outside `.iz/`.
 - **A Suggestion reaches the agent only when the user sends it.** The Brief takes Comments whose last message is the user's; never relax that to let Co-reviewer messages through.
 - **Anchors match exactly or get lost.** No fuzzy matching: a lost Comment is visible and fixable, a misplaced one is not. Old-side (`side = "old"`) Comments point at Base lines and are never relocated.
 

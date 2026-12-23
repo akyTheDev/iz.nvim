@@ -138,7 +138,7 @@ T["a version 1 session loads and is saved as version 2"] = function()
   local loaded = assert(session.load(s.root, s.id))
   H.eq(loaded.data.schema_version, session.SCHEMA_VERSION)
   session.save(loaded)
-  H.eq(storage.read_json(storage.session_dir(s.root, s.id) .. "/session.json").schema_version, 2)
+  H.eq(storage.read_json(storage.session_dir(s.root, s.id) .. "/session.json").schema_version, 3)
 end
 
 return T

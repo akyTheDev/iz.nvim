@@ -15,10 +15,16 @@ M.defaults = {
   -- The comment editor, as a share of the screen: its width, and the height
   -- of the part you type in. The code or thread above it comes on top.
   editor = { width = 0.6, height = 0.3 },
+  -- Comments you write often, listed under the comment editor's input;
+  -- the `template` key and a number insert one. The first nine are used.
+  ---@type string[]
+  templates = {},
   keymaps = {
     -- Insert-mode key in the comment editor; falls back to a literal <C-v>
     -- when the clipboard holds no image.
     paste_image = "<C-v>",
+    -- In the comment editor, followed by the number of a template.
+    template = "<C-t>",
     -- File list: a read-only buffer, so plain keys are safe.
     files = {
       open = "<CR>",
@@ -30,6 +36,7 @@ M.defaults = {
       comment = "c",
       toggle_panel = "p",
       refresh = "R",
+      worktrees = "w",
       close = "q",
       help = "?",
     },
@@ -43,11 +50,15 @@ M.defaults = {
       toggle_filter = "<leader>if",
       comment = "<leader>ic",
       comment_hunk = "<leader>iC",
+      ask = "<leader>ia",
       open_thread = "<leader>ik",
       toggle_panel = "<leader>ip",
       focus_files = "<leader>il",
       next_hunk = "]h",
       prev_hunk = "[h",
+      next_waiting = "<leader>in",
+      stage_next = "<leader>iS",
+      worktrees = "<leader>iw",
       close = "<leader>iq",
       help = "<leader>i?",
     },
@@ -62,6 +73,12 @@ M.defaults = {
       move = "m",
       close = "q",
       help = "?",
+    },
+    -- The worktree list.
+    worktrees = {
+      open = "<CR>",
+      refresh = "R",
+      close = "q",
     },
   },
 }

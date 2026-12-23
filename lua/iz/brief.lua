@@ -45,7 +45,8 @@ end
 ---@return string[]
 local function entry(c)
   local loc = location(c)
-  local head = c.id .. (loc and (" " .. loc) or "") .. ": "
+  local ask = comments.asked(c) and " (answer only)" or ""
+  local head = c.id .. (loc and (" " .. loc) or "") .. ask .. ": "
   local out = { head .. indent(c.thread[1].body, "  ") }
   -- Snippets cost tokens; send them only when the line number alone can't find the code.
   local needs_snippet = c.anchor and (c.side == "old" or c.anchor.state == "lost")
@@ -81,6 +82,7 @@ end
 ---@param session iz.Session
 ---@return string? body everything except the header line, nil when nothing is pending
 ---@return integer count
+---@return boolean? asks some Comment wants an explanation only
 local function render_body(session)
   local pending = vim.tbl_filter(comments.awaiting_agent, session.data.comments)
   if #pending == 0 then
@@ -117,14 +119,15 @@ local function render_body(session)
   for _, file in ipairs(files) do
     section(file, by_file[file])
   end
-  return table.concat(lines, "\n"), #pending
+  return table.concat(lines, "\n"), #pending, vim.iter(pending):any(comments.asked)
 end
 
 ---@param id string
 ---@param count integer
 ---@param text string
-local function assemble(id, count, text)
-  return table.concat({
+---@param asks? boolean
+local function assemble(id, count, text, asks)
+  local out = {
     ("# iz brief %s · %s"):format(id, util.plural(count, "comment")),
     text,
     "",
@@ -134,7 +137,13 @@ local function assemble(id, count, text)
     ),
     "one JSON line per comment: "
       .. '{"id": "c_…", "claim": "addressed" | "declined" | "question", "note": "…"}',
-  }, "\n") .. "\n"
+  }
+  -- Only a Brief that needs it pays for the explanation.
+  if asks then
+    out[#out + 1] = 'For "(answer only)" comments change no code: explain in the note,'
+      .. ' with the claim "answered".'
+  end
+  return table.concat(out, "\n") .. "\n"
 end
 
 local function new_id()
@@ -146,14 +155,14 @@ end
 ---@return string content
 ---@return { id: string, hash: string }? meta nil when nothing is pending
 function M.render(session)
-  local text, count = render_body(session)
+  local text, count, asks = render_body(session)
   if not text then
     return M.EMPTY .. "\n", nil
   end
   local hash = vim.fn.sha256(text)
   local prev = session.data.brief
   local id = (prev and prev.hash == hash) and prev.id or new_id()
-  return assemble(id, count, text), { id = id, hash = hash }
+  return assemble(id, count, text, asks), { id = id, hash = hash }
 end
 
 --- Writes `.iz/brief.md` when its content changed. Returns the Brief id.

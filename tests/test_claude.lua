@@ -96,6 +96,26 @@ T["the co-reviewer skill runs in its own context, only when asked"] = function()
   H.eq(claude.status(dir).skill, false)
 end
 
+T["a skill iz shipped earlier is updated without asking"] = function()
+  local dir = temp_dir()
+  claude.install({ dir = dir })
+  local path = dir .. "/skills/iz/SKILL.md"
+  -- The /iz skill as version 1 shipped it.
+  local v1 = storage.read_file(path)
+    :gsub("skill v2", "skill v1")
+    :gsub("%- For a comment marked[^\n]*\n", "")
+    :gsub(" | answered", "")
+  H.write(dir, "skills/iz/SKILL.md", v1)
+  local report = claude.install({
+    dir = dir,
+    confirm = function()
+      error("asked")
+    end,
+  })
+  H.eq(report[1]:match("^skill updated"), "skill updated")
+  H.eq(claude.status(dir).skill_current, true)
+end
+
 T["asks before replacing a hand-edited skill"] = function()
   local dir = temp_dir()
   H.write(dir, "skills/iz/SKILL.md", "my own skill\n")

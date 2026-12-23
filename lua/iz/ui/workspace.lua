@@ -4,6 +4,7 @@ local anchor = require("iz.session.anchor")
 local async = require("iz.async")
 local backend = require("iz.diff.backend")
 local brief = require("iz.brief")
+local changes = require("iz.session.changes")
 local comments = require("iz.session.comments")
 local config = require("iz.config")
 local coreview = require("iz.coreview")
@@ -19,6 +20,7 @@ local inline = require("iz.ui.inline")
 local lock = require("iz.storage.lock")
 local ops = require("iz.git.ops")
 local panel = require("iz.ui.panel")
+local queue = require("iz.session.queue")
 local session_mod = require("iz.session")
 local storage = require("iz.storage")
 local summary_mod = require("iz.summary")
@@ -48,6 +50,9 @@ local M = {}
 ---@field reading_hint? boolean The reading tab was explained once.
 ---@field watchers uv.uv_fs_event_t[]
 ---@field augroup integer
+---@field flow? iz.QueuePos Where the user is in the queue of what waits for them.
+---@field cwd? string Tab-local directory, set when the review moved to another worktree.
+---@field name? string Its branch, shown in the title then.
 ---@field suggested? boolean The "looks done" hint was shown for the current state.
 
 -- nil while the workspace is closed; every entry point checks `M.get()` or
@@ -123,7 +128,8 @@ local function set_winbars()
   for _, c in ipairs(W.session.data.comments) do
     open = open + (c.status == "open" and 1 or 0)
   end
-  local parts = { "iz", ("%d/%d staged"):format(staged, total) }
+  local name = W.name and W.name:gsub("%%", "%%%%") or "iz"
+  local parts = { name, ("%d/%d staged"):format(staged, total) }
   if open > 0 then
     parts[#parts + 1] = open .. " open"
   end
@@ -225,6 +231,9 @@ local function ingest(quiet)
     end
   end
   local result = inbox.ingest(W.session)
+  if result.replies > 0 then
+    W.flow = nil -- fresh Replies come first
+  end
   local msg = inbox.summary(result)
   if msg and not quiet then
     local problem = #result.failed > 0 or #result.unknown > 0
@@ -369,6 +378,9 @@ local function to_reading_tab(win, expected)
   else
     vim.cmd("tabnew")
     W.reading = api.nvim_get_current_tabpage()
+    if W.cwd then
+      vim.cmd.tcd(vim.fn.fnameescape(W.cwd))
+    end
   end
   local target = api.nvim_get_current_win()
   local scratch = api.nvim_win_get_buf(target)
@@ -431,12 +443,18 @@ local busy = false
 --- Async. Runs `fn` alone: jobs that await and then replace shared state (the
 --- view, the file shown) would otherwise finish out of order and leave the
 --- screen and `W` disagreeing. Not re-entrant: `fn` must not call it again.
+--- Dropped when the review moved to another worktree meanwhile: what `fn` was
+--- about to show belongs to the previous one.
 ---@param fn fun()
 local function exclusive(fn)
+  local ws = W
   while busy do
     async.await(function(resume)
       vim.defer_fn(resume, 10)
     end)
+  end
+  if W ~= ws then
+    return
   end
   busy = true
   local ok, err = pcall(fn)
@@ -514,8 +532,12 @@ end
 --- The agent finished a turn: pull in its replies and changes, then report once.
 function M.on_stop()
   job(function()
+    local ws = W
     local result = ingest(true)
     refresh()
+    if W ~= ws then
+      return
+    end
     local unstaged = 0
     for _, f in ipairs(W.view.files) do
       unstaged = unstaged + f.unstaged
@@ -584,7 +606,8 @@ local function hunks_under_cursor()
 end
 
 ---@param fn fun(session: iz.Session, path: string, hunk: iz.Hunk)
-local function hunk_action(fn)
+---@param after? fun(path: string, last: iz.Hunk) runs once the workspace is redrawn
+local function hunk_action(fn, after)
   return function()
     if not writable() then
       return
@@ -599,13 +622,17 @@ local function hunk_action(fn)
       notify("save the file first", vim.log.levels.WARN)
       return
     end
+    local session = W.session
     job(function()
       -- Bottom-up keeps earlier hunk positions valid while later ones change.
       for i = #targets, 1, -1 do
-        fn(W.session, path, targets[i])
+        fn(session, path, targets[i])
       end
       reload(right)
       refresh()
+      if after and M.get() and W.session == session then
+        after(path, targets[#targets])
+      end
     end)
   end
 end
@@ -625,14 +652,15 @@ local function file_action(fn)
       return
     end
     -- Git works on the file on disk; unsaved edits would be lost or come back.
-    local buf = vim.fn.bufnr(W.root .. "/" .. path)
+    local session, abs = W.session, W.root .. "/" .. path
+    local buf = vim.fn.bufnr(abs)
     if buf ~= -1 and vim.bo[buf].modified then
       notify("save " .. path .. " first", vim.log.levels.WARN)
       return
     end
     job(function()
-      fn(W.session, path)
-      reload(vim.fn.bufnr(W.root .. "/" .. path))
+      fn(session, path)
+      reload(vim.fn.bufnr(abs))
       refresh()
     end)
   end
@@ -651,13 +679,14 @@ function M.actions.undo_discard()
   if not writable() then
     return
   end
+  local session = W.session
   job(function()
-    local entry = ops.undo_discard(W.session)
+    local entry = ops.undo_discard(session)
     if not entry then
       notify("nothing to undo")
       return
     end
-    reload(vim.fn.bufnr(W.root .. "/" .. entry.path))
+    reload(vim.fn.bufnr(session.root .. "/" .. entry.path))
     refresh()
   end)
 end
@@ -700,15 +729,20 @@ local function focus_hunk(first)
   api.nvim_set_current_win(W.wins.right)
 end
 
---- Back to the file list, on the file being shown.
-function M.actions.focus_files()
-  api.nvim_set_current_win(W.wins.files)
+--- Puts the file list's cursor on the file being shown.
+local function select_shown()
   for line, path in pairs(W.line_paths) do
     if path == W.path then
       api.nvim_win_set_cursor(W.wins.files, { line, 0 })
       return
     end
   end
+end
+
+--- Back to the file list, on the file being shown.
+function M.actions.focus_files()
+  api.nvim_set_current_win(W.wins.files)
+  select_shown()
 end
 
 function M.actions.open_under_cursor()
@@ -841,7 +875,8 @@ local function to_new_side(list, first, last)
 end
 
 ---@param scope "line"|"hunk"
-local function diff_comment(scope)
+---@param ask? boolean the agent should explain, not change code
+local function diff_comment(scope, ask)
   return function()
     local ctx = diff_ctx()
     if not ctx or not writable() then
@@ -881,7 +916,8 @@ local function diff_comment(scope)
     local captured = anchor.capture(lines, first, last)
     local path = W.path --[[@as string]] -- diff_ctx() above means a file is shown
     local range = last ~= first and ("-" .. last) or ""
-    local title = ("comment · %s:%d%s"):format(format.short_path(path), first, range)
+    local kind = ask and "ask" or "comment"
+    local title = ("%s · %s:%d%s"):format(kind, format.short_path(path), first, range)
     local context = {
       lines = vim.list_slice(lines, first, last),
       filetype = vim.bo[buf].filetype,
@@ -897,6 +933,7 @@ local function diff_comment(scope)
         anchor = captured,
         body = body,
         attachments = attachments,
+        ask = ask,
       })
     end, context)
   end
@@ -904,6 +941,7 @@ end
 
 M.actions.comment_line = diff_comment("line")
 M.actions.comment_hunk = diff_comment("hunk")
+M.actions.ask = diff_comment("line", true)
 
 function M.actions.comment_file()
   local path = path_under_cursor()
@@ -1023,14 +1061,20 @@ local function open_thread(c)
     resolve = set_status("resolved"),
     ignore = set_status("ignored"),
     reopen = set_status("open"),
-  })
+    next = function()
+      M.actions.next_waiting()
+    end,
+  }, changes.since(W.session, c))
 end
 
 --- Opens the thread, with the diff behind it moved to the Comment's code.
-function M.actions.panel_jump()
-  local c = comment_under_cursor()
-  if not c then
-    return
+---@param c iz.Comment
+local function show_comment(c)
+  -- Going on from here means going on after this Comment.
+  for _, item in ipairs(queue.build(W.session, files_ui.sort(W.view.files))) do
+    if item.comment == c then
+      W.flow = item
+    end
   end
   if not c.file then
     open_thread(c)
@@ -1053,6 +1097,73 @@ function M.actions.panel_jump()
     end)
   end)
 end
+
+function M.actions.panel_jump()
+  local c = comment_under_cursor()
+  if c then
+    show_comment(c)
+  end
+end
+
+--- A place among the Hunks, in queue terms.
+---@param path? string
+---@param line integer
+---@return iz.QueuePos?
+local function hunk_position(path, line)
+  for i, f in ipairs(files_ui.sort(W.view.files)) do
+    if f.path == path then
+      return { group = queue.HUNK, file = i, line = line }
+    end
+  end
+end
+
+---@param items iz.QueueItem[]
+---@param from? iz.QueuePos
+local function go_next(items, from)
+  local item = queue.next(items, from)
+  if not item then
+    local n = #vim.tbl_filter(comments.awaiting_agent, W.session.data.comments)
+    local rest = n > 0 and (" · %s with the agent"):format(util.plural(n, "comment")) or ""
+    notify("nothing waits for you" .. rest)
+    return
+  end
+  W.flow = item
+  if item.comment then
+    show_comment(item.comment)
+    return
+  end
+  job(function()
+    exclusive(function()
+      if item.path ~= W.path or not intact() then
+        show(item.path)
+      end
+      local max = api.nvim_buf_line_count(api.nvim_win_get_buf(W.wins.right))
+      api.nvim_set_current_win(W.wins.right)
+      api.nvim_win_set_cursor(W.wins.right, { math.min(item.line, max), 0 })
+      vim.cmd("normal! zz")
+    end)
+  end)
+end
+
+--- Goes to the next thing that waits for the user: the agent's Replies, then
+--- Suggestions, then Unstaged Hunks, and around again.
+function M.actions.next_waiting()
+  local items = queue.build(W.session, files_ui.sort(W.view.files))
+  local from = W.flow
+  local win = api.nvim_get_current_win()
+  local in_diff = win == W.wins.left or win == W.wins.right
+  local place = from or items[1]
+  -- Among Hunks the cursor says where the user is, not the last stop.
+  if in_diff and place and place.group == queue.HUNK then
+    from = hunk_position(W.path, vim.fn.line(".", W.wins.right))
+  end
+  go_next(items, from)
+end
+
+M.actions.stage_next = hunk_action(ops.stage_hunk, function(path, last)
+  local items = queue.build(W.session, files_ui.sort(W.view.files))
+  go_next(items, hunk_position(path, math.max(last.new_start, 1)))
+end)
 
 --- Opens the thread of the Comment on the cursor line of a diff window.
 function M.actions.open_thread()
@@ -1150,11 +1261,15 @@ function map_diff_keys(buf)
   bufmap(buf, k.toggle_filter, M.actions.toggle_filter, "toggle unstaged-only filter")
   bufmap(buf, k.comment, M.actions.comment_line, "comment on line(s)", { "n", "x" })
   bufmap(buf, k.comment_hunk, M.actions.comment_hunk, "comment on hunk")
+  bufmap(buf, k.ask, M.actions.ask, "ask about the line(s)", { "n", "x" })
   bufmap(buf, k.open_thread, M.actions.open_thread, "open the comment thread on this line")
   bufmap(buf, k.toggle_panel, M.actions.toggle_panel, "toggle comment panel")
   bufmap(buf, k.focus_files, M.actions.focus_files, "go to the file list")
+  bufmap(buf, k.next_waiting, M.actions.next_waiting, "next thing waiting for you")
+  bufmap(buf, k.stage_next, M.actions.stage_next, "stage hunk, go to the next", { "n", "x" })
   bufmap(buf, k.next_hunk, M.actions.next_hunk, "next hunk")
   bufmap(buf, k.prev_hunk, M.actions.prev_hunk, "previous hunk")
+  bufmap(buf, k.worktrees, M.actions.worktrees, "review another worktree")
   bufmap(buf, k.close, M.close, "close workspace")
   bufmap(buf, k.help, function()
     help.open("diff")
@@ -1184,6 +1299,8 @@ local function map_workspace_keys(buf)
   bufmap(buf, k.toggle_filter, M.actions.toggle_filter, "toggle unstaged-only filter")
   bufmap(buf, k.toggle_panel, M.actions.toggle_panel, "toggle comment panel")
   bufmap(buf, k.focus_files, M.actions.focus_files, "go to the file list")
+  bufmap(buf, k.next_waiting, M.actions.next_waiting, "next thing waiting for you")
+  bufmap(buf, k.worktrees, M.actions.worktrees, "review another worktree")
   bufmap(buf, k.close, M.close, "close workspace")
 end
 
@@ -1199,6 +1316,7 @@ local function map_files_keys()
   bufmap(buf, k.comment, M.actions.comment_file, "comment on file")
   bufmap(buf, k.toggle_panel, M.actions.toggle_panel, "toggle comment panel")
   bufmap(buf, k.refresh, M.refresh, "refresh")
+  bufmap(buf, k.worktrees, M.actions.worktrees, "review another worktree")
   bufmap(buf, k.close, M.close, "close workspace")
   bufmap(buf, k.help, function()
     help.open("files")
@@ -1240,8 +1358,12 @@ local function scratch(filetype, name)
   return buf
 end
 
-local function create_layout()
+---@param cwd? string directory for the review's tab, when not Neovim's own
+local function create_layout(cwd)
   vim.cmd("tabnew")
+  if cwd then
+    vim.cmd.tcd(vim.fn.fnameescape(cwd))
+  end
   local tab = api.nvim_get_current_tabpage()
   local right = api.nvim_get_current_win()
   local left = api.nvim_open_win(0, false, { split = "left", win = right })
@@ -1315,12 +1437,58 @@ function M.open()
   end)
 end
 
---- Async body of `M.open`.
-function M._open()
-  local root = session_mod.root()
-  if not root then
-    error("not inside a git repository", 0)
+--- Moves the review to another worktree of the repository. The one left behind
+--- keeps its Session: everything in it is on disk already.
+---@param root string
+---@param name? string shown in the file list's title
+function M.switch(root, name)
+  if M.get() and W.root == root then
+    api.nvim_set_current_tabpage(W.tab)
+    return
   end
+  if opening then
+    return
+  end
+  opening = true
+  hl.setup()
+  job(function()
+    local ok, err = pcall(function()
+      if M.get() then
+        exclusive(function()
+          M._open(root, name)
+        end)
+      else
+        M._open(root, name)
+      end
+    end)
+    opening = false
+    if not ok then
+      error(err, 0)
+    end
+  end)
+end
+
+--- Lists the repository's worktrees and moves the review to the picked one.
+function M.actions.worktrees()
+  -- Moving closes the review's tab, and an unsaved comment with it.
+  if vim.bo.filetype == editor.FILETYPE then
+    notify("save or cancel the comment first", vim.log.levels.WARN)
+    return
+  end
+  job(function()
+    local ws = M.get()
+    local root = ws and ws.root or session_mod.root()
+    if not root then
+      error("not inside a git repository", 0)
+    end
+    require("iz.ui.worktrees").open(root, root, M.switch)
+  end)
+end
+
+--- Takes the lock and loads what the workspace needs. Async.
+---@param root string
+---@return iz.Session session, iz.View view, boolean can_write
+local function prepare(root)
   local can_write = lock.acquire(root)
   local session
   if can_write then
@@ -1334,8 +1502,26 @@ function M._open()
   if anchor.relocate_all(session) and can_write then
     session_mod.save(session)
   end
-  local view = hunks.compute(session)
-  local tab, wins, files_buf = create_layout()
+  return session, hunks.compute(session), can_write
+end
+
+--- Async body of `M.open` and `M.switch`.
+---@param to? string root of the worktree to review; the one at the cwd without it
+---@param name? string
+function M._open(to, name)
+  local root = to or session_mod.root()
+  if not root then
+    error("not inside a git repository", 0)
+  end
+  local ok, session, view, can_write = pcall(prepare, root)
+  if not ok then
+    -- Holding on to the lock would keep other Neovims out for nothing.
+    lock.release(root)
+    error(session, 0)
+  end
+  -- Only now: when the other worktree can't be opened, this review stays.
+  M.close()
+  local tab, wins, files_buf = create_layout(to)
   W = {
     root = root,
     session = session,
@@ -1353,6 +1539,8 @@ function M._open()
     showing = false,
     watchers = {},
     augroup = api.nvim_create_augroup("iz.workspace", { clear = true }),
+    cwd = to,
+    name = name,
   }
   -- Git replaces the index through a rename, so watch its directory.
   local index = git.git_path(root, "index")
@@ -1371,6 +1559,7 @@ function M._open()
   map_panel_keys()
   show(first_path())
   draw_comments()
+  select_shown()
   suggest_done()
 
   api.nvim_create_autocmd("BufWinEnter", {

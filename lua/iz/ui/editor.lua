@@ -1,8 +1,10 @@
 -- Floating editor for writing a Comment or a Reply: a read-only context on
--- top (the code being commented on, or the thread being answered) and the
--- markdown input under it, drawn as one card.
+-- top (the code being commented on, or the thread being answered), the
+-- markdown input under it and the user's templates at the bottom, drawn as
+-- one card.
 local clipboard = require("iz.clipboard")
 local config = require("iz.config")
+local format = require("iz.ui.format")
 local hl = require("iz.ui.highlights")
 local storage = require("iz.storage")
 
@@ -108,6 +110,51 @@ local function context_buf(context, width)
   return buf
 end
 
+--- The templates a number key can reach.
+---@return string[]
+local function templates()
+  local out = {}
+  for _, t in ipairs(config.options.templates or {}) do
+    if type(t) == "string" and vim.trim(t) ~= "" and #out < 9 then
+      out[#out + 1] = t
+    end
+  end
+  return out
+end
+
+---@param list string[]
+---@return integer buf
+local function templates_buf(list)
+  local buf = api.nvim_create_buf(false, true)
+  vim.bo[buf].bufhidden = "wipe"
+  for i, t in ipairs(list) do
+    api.nvim_buf_set_lines(buf, i - 1, i, false, { ("%d  %s"):format(i, format.one_line(t)) })
+    api.nvim_buf_set_extmark(buf, hl.ns, i - 1, 0, { end_col = 1, hl_group = "IzFloatFooter" })
+    api.nvim_buf_set_extmark(buf, hl.ns, i - 1, 1, {
+      end_row = i,
+      hl_group = "IzMuted",
+      strict = false,
+    })
+  end
+  vim.bo[buf].modifiable = false
+  return buf
+end
+
+--- Puts `text` at the cursor, or in place of an empty input.
+---@param buf integer
+---@param win integer
+---@param text string
+local function insert(buf, win, text)
+  local lines = vim.split(text, "\n", { plain = true })
+  local current = api.nvim_buf_get_lines(buf, 0, -1, false)
+  if #current == 1 and vim.trim(current[1]) == "" then
+    api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+    api.nvim_win_set_cursor(win, { #lines, #lines[#lines] })
+  else
+    api.nvim_put(lines, "c", vim.fn.mode() == "n", true)
+  end
+end
+
 ---@param opts iz.EditorOpts
 ---@return integer buf
 function M.open(opts)
@@ -129,12 +176,19 @@ function M.open(opts)
   local context = opts.context and #opts.context.lines > 0 and opts.context or nil
   -- The context gets at most a third of the card; the input keeps the rest.
   local ctx_height = context and math.min(#context.lines, math.max(1, math.floor(room / 3))) or 0
-  height = math.min(height, room - (context and ctx_height + 2 or 0))
-  local total = (context and ctx_height + 2 or 1) + height + 1
+  local tpl_key = config.options.keymaps.template
+  local tpl = (tpl_key and tpl_key ~= "") and templates() or {}
+  local tpl_height = math.min(#tpl, math.max(1, math.floor(room / 4)))
+  local tpl_rows = #tpl > 0 and tpl_height + 1 or 0
+  height = math.max(1, math.min(height, room - (context and ctx_height + 2 or 0) - tpl_rows))
+  local total = (context and ctx_height + 2 or 1) + height + 1 + tpl_rows
   local row = math.max(0, math.floor((vim.o.lines - total) / 2) - 1)
   local col = math.floor((vim.o.columns - width) / 2)
   local title = " " .. opts.title .. " "
   local footer = " <C-s> save · <C-v> image · q cancel "
+  if #tpl > 0 then
+    footer = (" %s 1%s template ·"):format(tpl_key, #tpl > 1 and "-" .. #tpl or "") .. footer
+  end
 
   local ctx_win
   if context then
@@ -163,19 +217,44 @@ function M.open(opts)
     end
   end
 
+  -- Where another part follows, the border below is the line between the two.
+  local border = context and { "", "", "", "│", "╯", "─", "╰", "│" }
+    or { "╭", "─", "╮", "│", "╯", "─", "╰", "│" }
+  if #tpl > 0 then
+    border[5], border[7] = "┤", "├"
+  end
+  local input_row = context and row + ctx_height + 2 or row
   local win = api.nvim_open_win(buf, true, {
     relative = "editor",
-    row = context and row + ctx_height + 2 or row,
+    row = input_row,
     col = col,
     width = width,
     height = height,
-    border = context and { "", "", "", "│", "╯", "─", "╰", "│" } or "rounded",
+    border = border,
     style = "minimal",
     title = not context and title or nil,
     title_pos = not context and "left" or nil,
-    footer = footer,
-    footer_pos = "right",
+    footer = #tpl == 0 and footer or nil,
+    footer_pos = #tpl == 0 and "right" or nil,
   })
+  local tpl_win
+  if #tpl > 0 then
+    tpl_win = api.nvim_open_win(templates_buf(tpl), false, {
+      relative = "editor",
+      row = input_row + (context and 0 or 1) + height + 1,
+      col = col,
+      width = width,
+      height = tpl_height,
+      border = { "", "", "", "│", "╯", "─", "╰", "│" },
+      style = "minimal",
+      focusable = false,
+      footer = footer,
+      footer_pos = "right",
+    })
+    vim.wo[tpl_win].winhighlight = WINHIGHLIGHT
+    vim.wo[tpl_win].wrap = false
+    vim.wo[tpl_win].signcolumn = "yes:1"
+  end
   vim.wo[win].winhighlight = WINHIGHLIGHT
   vim.wo[win].wrap = true
   vim.wo[win].linebreak = true
@@ -193,13 +272,14 @@ function M.open(opts)
   local attachments = {}
 
   local function close()
-    for _, w in ipairs({ win, ctx_win }) do
-      if w and api.nvim_win_is_valid(w) then
+    -- Not a list literal: a missing part would end the loop early.
+    for _, w in pairs({ input = win, context = ctx_win, templates = tpl_win }) do
+      if api.nvim_win_is_valid(w) then
         api.nvim_win_close(w, true)
       end
     end
   end
-  -- `:q` or any other way out of the input takes the context with it.
+  -- `:q` or any other way out of the input takes the other parts with it.
   api.nvim_create_autocmd("WinClosed", {
     pattern = tostring(win),
     once = true,
@@ -255,6 +335,16 @@ function M.open(opts)
   local paste = config.options.keymaps.paste_image
   if paste and paste ~= "" then
     vim.keymap.set("i", paste, paste_image, o)
+  end
+  if #tpl > 0 then
+    vim.keymap.set({ "n", "i" }, tpl_key, function()
+      -- Waits for the number however long it takes, unlike a two-key mapping.
+      local ok, key = pcall(vim.fn.getcharstr)
+      local picked = ok and tpl[tonumber(key)]
+      if picked then
+        insert(buf, win, picked)
+      end
+    end, o)
   end
   vim.cmd("startinsert")
   return buf

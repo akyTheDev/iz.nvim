@@ -26,8 +26,8 @@ Staged       A Hunk fully in the git index: you approved it. Anything not in
 Comment      Feedback on a line, a hunk, a file or the whole Session, with a
              thread of Replies.
 Status       open, resolved or ignored. Only you set it.
-Claim        What the agent's latest Reply says: addressed, declined or
-             question. A Claim never closes a Comment.
+Claim        What the agent's latest Reply says: addressed, declined, question
+             or answered. A Claim never closes a Comment.
 Brief        `.iz/brief.md`: the open Comments waiting for the agent.
 Co-reviewer  A second agent that reviews the changes before you and leaves
              Suggestions. It never edits code or talks to the agent.
@@ -45,6 +45,10 @@ Summary      The agent's own account of what it changed in a file and why,
 
 :Iz comment
     Comment on the whole Session.
+
+:Iz worktrees
+    List the repository's worktrees and review another one. See
+    |iz-worktrees|.
 
 :Iz history
     Pick a past Session and read its Comments and threads.
@@ -76,10 +80,15 @@ its first hunk; the cursor stays in the list (`preview_on_move`).
   c             comment on the file
   f             toggle "unstaged only"
   p             go to the comment panel; inside it, close it
+  w             review another worktree (|iz-worktrees|)
   R  q          refresh / close
   ?             list these keys
 
 Diff windows ~
+  <leader>in    next thing waiting for you: the agent's Replies, then
+                Suggestions, then Unstaged Hunks, then around again. Hunks
+                with a Comment the agent hasn't answered are skipped.
+  <leader>iS    stage the hunk and go to the next thing waiting
   ]h  [h        next / previous hunk, continuing into the next file
   <leader>is    stage the hunk (visual: every hunk in the range)
   <leader>iu    unstage the hunk
@@ -87,16 +96,18 @@ Diff windows ~
   <leader>iU    undo the last discard
   <leader>ic    comment on the line (visual: the range)
   <leader>iC    comment on the hunk
+  <leader>ia    ask about the line (visual: the range); see |iz-ask|
   <leader>ik    read the comment thread on this line
   <leader>if    toggle "unstaged only": the left side becomes the index
   <leader>ip    go to the comment panel, on this line's comment if it has one;
                 inside the panel, close it
   <leader>il    back to the file list, on the current file
+  <leader>iw    review another worktree (|iz-worktrees|)
   <leader>iq    close the workspace
   <leader>i?    list these keys
 
-`<leader>if`, `<leader>ip`, `<leader>il` and `<leader>iq` work in every iz
-window, including the file list and the panel.
+`<leader>in`, `<leader>if`, `<leader>ip`, `<leader>il`, `<leader>iw` and
+`<leader>iq` work in every iz window, including the file list and the panel.
 
 Panel ~
   <CR>          open the thread and show its code behind it
@@ -115,7 +126,13 @@ only show the start of each message.
   s             send (Suggestions only)
   a             reply
   r  i  o       resolve / ignore / reopen
+  <leader>in    go to the next thing waiting for you
   q  <Esc>      close
+Under the messages it shows what changed on the commented lines (or in the
+file, for a file Comment) since your last message, lines added right above or
+below them included. An "addressed" Comment whose lines are the same says so.
+Comments on deleted lines or the whole Session, and those written before iz
+kept the earlier code, show no change.
 
 Reading tab                                                   *iz-reading-tab*
 A file opened in a diff window (`gd`, `:edit`, a picker) moves to a reading
@@ -128,6 +145,21 @@ changes. Discarded changes are kept in the Session's `trash/` directory.
 
 When a second Neovim opens the same repository, its workspace is read-only.
 
+Worktrees                                                       *iz-worktrees*
+Every worktree of the repository, with where its review stands: changed
+files, lines, Hunks left, replies and Suggestions waiting for you. What needs
+you comes first; `●` marks the worktree under review.
+  <CR>          move the review there
+  R             refresh
+  q  <Esc>      close
+Files, diff and comments are then that worktree's, and so is the directory of
+the review's tab. Each worktree has its own Session; moving away keeps it.
+Looking at the list changes nothing in any worktree.
+
+When an agent finishes in another worktree, iz reports it and leaves the
+signal for the Neovim that reviews it. Only worktrees with an `.iz/`
+directory, that is, opened in iz before, can send that signal.
+
 ==============================================================================
 4. COMMENTS                                                      *iz-comments*
 
@@ -138,6 +170,18 @@ completion plugins (blink.cmp, nvim-cmp, mini.completion, Copilot) are turned
 off and language servers are detached in that buffer only. In insert mode <C-v> pastes a screenshot from the clipboard
 into the Session's `assets/` directory; without an image it inserts the next
 key literally, as usual.
+
+Asking                                                                *iz-ask*
+<leader>ia writes a Comment that wants an explanation, not a change. The Brief
+marks it "(answer only)" and the agent replies in the thread with the Claim
+"answered". A plain Reply from you turns it into work again. The rule is an
+instruction to the agent: should it change the code anyway, the change shows
+up as Unstaged like any other. The `/iz` skill installed by iz 2.x doesn't
+know it; run |:IzInstallClaude| again.
+
+The comments you write often can wait under the input: list them in
+`templates` (|iz-config|). <C-t> followed by a number inserts one at the
+cursor, or in place of an empty input. The first nine are used.
 
 Each Comment remembers the code it is attached to. When the code moves, the
 Comment follows it by exact match only. When the code is gone, the Comment is
@@ -188,11 +232,14 @@ never reach the Brief.
       preview_on_move = true,
       thread = { width = 0.6, height = 0.6 },
       editor = { width = 0.6, height = 0.3 },
+      templates = {},          -- e.g. { "Add a test for this" }
       keymaps = {
         paste_image = "<C-v>",
+        template = "<C-t>",
         files = { ... },
         diff = { ... },
         panel = { ... },
+        worktrees = { ... },
       },
     })
 <

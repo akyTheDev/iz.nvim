@@ -1,5 +1,6 @@
 -- Comments and their threads. Status belongs to the user; a Claim is derived
 -- from the agent's latest Reply and is never stored on its own.
+local changes = require("iz.session.changes")
 local session_mod = require("iz.session")
 local util = require("iz.util")
 
@@ -8,7 +9,8 @@ local M = {}
 ---@class iz.Message
 ---@field author "user"|"agent"|"coreviewer"
 ---@field body string
----@field claim? "addressed"|"declined"|"question"
+---@field claim? "addressed"|"declined"|"question"|"answered"
+---@field ask? boolean From the user: wants an explanation, not a change.
 ---@field ts string
 
 ---@class iz.Anchor
@@ -28,7 +30,7 @@ local M = {}
 ---@field attachments string[] Repository-relative paths.
 ---@field thread iz.Message[]
 
-M.CLAIMS = { addressed = true, declined = true, question = true }
+M.CLAIMS = { addressed = true, declined = true, question = true, answered = true }
 M.STATUSES = { open = true, resolved = true, ignored = true }
 
 ---@param session iz.Session
@@ -68,6 +70,14 @@ end
 ---@param comment iz.Comment
 function M.awaiting_agent(comment)
   return comment.status == "open" and M.last(comment).author == "user"
+end
+
+--- Whether the user's latest message asks for an explanation only. A plain Reply
+--- after it turns the Comment into work again.
+---@param comment iz.Comment
+function M.asked(comment)
+  local last = M.last(comment)
+  return last.author == "user" and last.ask == true
 end
 
 --- Open and waiting for the user: the agent had the last word.
@@ -117,6 +127,7 @@ end
 ---@field end_line? integer
 ---@field anchor? iz.Anchor
 ---@field attachments? string[]
+---@field ask? boolean
 
 ---@param session iz.Session
 ---@param spec iz.NewComment
@@ -134,7 +145,7 @@ local function new_comment(session, spec, author)
     anchor = spec.anchor,
     status = "open",
     attachments = spec.attachments or {},
-    thread = { { author = author, body = spec.body, ts = util.now() } },
+    thread = { { author = author, body = spec.body, ask = spec.ask, ts = util.now() } },
   }
 end
 
@@ -145,6 +156,7 @@ function M.add(session, spec)
   local comment = new_comment(session, spec, "user")
   table.insert(session.data.comments, comment)
   session_mod.save(session)
+  changes.capture(session, comment)
   return comment
 end
 
@@ -166,6 +178,7 @@ function M.send(session, comment)
   assert(M.suggested(comment), "only an unsent Suggestion can be sent")
   table.insert(comment.thread, { author = "user", body = "", ts = util.now() })
   session_mod.save(session)
+  changes.capture(session, comment)
 end
 
 --- A Reply from the user; it clears any Claim and sends the Comment back to the agent.
@@ -178,13 +191,14 @@ function M.reply(session, comment, body, attachments)
   table.insert(comment.thread, { author = "user", body = body, ts = util.now() })
   vim.list_extend(comment.attachments, attachments or {})
   session_mod.save(session)
+  changes.capture(session, comment)
 end
 
 --- A Reply from the agent. Never changes Status. The caller saves, so a batch
 --- of replies lands in one write.
 ---@param session iz.Session
 ---@param comment iz.Comment
----@param claim "addressed"|"declined"|"question"
+---@param claim "addressed"|"declined"|"question"|"answered"
 ---@param note string
 ---@param ts? string
 function M.agent_reply(session, comment, claim, note, ts)
@@ -206,6 +220,11 @@ function M.move(session, comment, lines, first, last)
   end
   comment.anchor = require("iz.session.anchor").capture(lines, first, last)
   session_mod.save(session)
+  if M.awaiting_agent(comment) then
+    changes.capture(session, comment)
+  else
+    changes.forget(session, comment)
+  end
 end
 
 --- The only way Status changes; the agent has no path here.
