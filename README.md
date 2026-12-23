@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+  <img src="assets/logo-light.svg" width="96" height="96" alt="iz.nvim logo">
+</picture>
+
 # iz.nvim
 
 **English** | [Türkçe](README.tr.md)
@@ -238,3 +243,7 @@ make test
 ```
 
 The domain language is in [CONTEXT.md](CONTEXT.md) and the conventions for contributors and agents in [AGENTS.md](AGENTS.md).
+
+## Logo
+
+The z is Neovim's N turned on its side, redrawn from scratch and recolored. The [Neovim](https://neovim.io) logo is by Jason Long, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). iz.nvim is not affiliated with the Neovim project.

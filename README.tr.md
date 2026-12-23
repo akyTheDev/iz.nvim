@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+  <img src="assets/logo-light.svg" width="96" height="96" alt="iz.nvim logosu">
+</picture>
+
 # iz.nvim
 
 [English](README.md) | **Türkçe**
@@ -238,3 +243,7 @@ make test
 ```
 
 Alan dili [CONTEXT.md](CONTEXT.md) dosyasında, katkı verenler ve agent'lar için kurallar [AGENTS.md](AGENTS.md) dosyasında (ikisi de İngilizce).
+
+## Logo
+
+z, Neovim'in N'sinin yan yatmış hâli; sıfırdan çizildi ve renkleri değiştirildi. [Neovim](https://neovim.io) logosu Jason Long'a ait, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). iz.nvim'in Neovim projesiyle resmî bir bağı yok.
