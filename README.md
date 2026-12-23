@@ -1,3 +1,5 @@
+<div align="center">
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
   <img src="assets/logo-light.svg" width="96" height="96" alt="iz.nvim logo">
@@ -8,6 +10,8 @@
 **English** | [Türkçe](README.tr.md)
 
 Review the code your AI agent wrote without leaving Neovim, send it line-precise comments, and check its answers until the work is done.
+
+</div>
 
 [![iz.nvim demo: stage a file, comment on a line, check the agent's reply, resolve it and close the Session](demo/iz-demo.gif)](demo/iz-demo.mp4)
 

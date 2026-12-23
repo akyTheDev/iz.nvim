@@ -1,3 +1,5 @@
+<div align="center">
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
   <img src="assets/logo-light.svg" width="96" height="96" alt="iz.nvim logosu">
@@ -8,6 +10,8 @@
 [English](README.md) | **Türkçe**
 
 AI agent'ının yazdığı kodu Neovim'den çıkmadan incele, satır satır yorum gönder ve iş bitene kadar cevaplarını kontrol et.
+
+</div>
 
 [![iz.nvim demosu: bir dosyayı stage'le, bir satıra yorum yaz, agent'ın cevabını kontrol et, yorumu çözülmüş say ve Session'ı kapat](demo/iz-demo.gif)](demo/iz-demo.mp4)
 
