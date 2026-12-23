@@ -1,5 +1,6 @@
 -- Comments and their threads. Status belongs to the user; a Claim is derived
 -- from the agent's latest Reply and is never stored on its own.
+local changes = require("iz.session.changes")
 local session_mod = require("iz.session")
 local util = require("iz.util")
 
@@ -145,6 +146,7 @@ function M.add(session, spec)
   local comment = new_comment(session, spec, "user")
   table.insert(session.data.comments, comment)
   session_mod.save(session)
+  changes.capture(session, comment)
   return comment
 end
 
@@ -166,6 +168,7 @@ function M.send(session, comment)
   assert(M.suggested(comment), "only an unsent Suggestion can be sent")
   table.insert(comment.thread, { author = "user", body = "", ts = util.now() })
   session_mod.save(session)
+  changes.capture(session, comment)
 end
 
 --- A Reply from the user; it clears any Claim and sends the Comment back to the agent.
@@ -178,6 +181,7 @@ function M.reply(session, comment, body, attachments)
   table.insert(comment.thread, { author = "user", body = body, ts = util.now() })
   vim.list_extend(comment.attachments, attachments or {})
   session_mod.save(session)
+  changes.capture(session, comment)
 end
 
 --- A Reply from the agent. Never changes Status. The caller saves, so a batch
@@ -206,6 +210,11 @@ function M.move(session, comment, lines, first, last)
   end
   comment.anchor = require("iz.session.anchor").capture(lines, first, last)
   session_mod.save(session)
+  if M.awaiting_agent(comment) then
+    changes.capture(session, comment)
+  else
+    changes.forget(session, comment)
+  end
 end
 
 --- The only way Status changes; the agent has no path here.

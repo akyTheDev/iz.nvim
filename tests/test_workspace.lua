@@ -674,6 +674,30 @@ T["comments"]["the thread opens from the commented line in the diff"] = function
   vim.cmd("close")
 end
 
+T["comments"]["the thread shows what the agent changed since the comment"] = function()
+  local root = H.repo({ ["a.txt"] = H.lines(9) })
+  H.write(root, "a.txt", H.lines(9, { [4] = "four" }))
+  local ws = open(root)
+  api.nvim_set_current_win(ws.wins.right)
+  api.nvim_win_set_cursor(ws.wins.right, { 4, 0 })
+  workspace.actions.comment_line()
+  type_and_save("handle nil")
+  H.write(root, "a.txt", H.lines(9, { [4] = "four, checked" }))
+  local id = ws.session.data.comments[1].id
+  H.write(root, ".iz/inbox/b_1.jsonl",
+    vim.json.encode({ id = id, claim = "addressed", note = "done" }) .. "\n")
+  workspace.refresh()
+  wait()
+  api.nvim_set_current_win(ws.panel.win)
+  api.nvim_win_set_cursor(ws.panel.win, { 2, 0 })
+  workspace.actions.panel_jump()
+  wait()
+  H.eq(api.nvim_buf_get_lines(0, 0, -1, false), {
+    "you", "handle nil", "", "agent · addressed", "done", "",
+    "changed since your message", "```diff", "-four", "+four, checked", "```",
+  })
+end
+
 T["comments"]["the thread shows who wrote each message without markdown marks"] = function()
   local thread = require("iz.ui.thread")
   local lines, marks = thread.render({

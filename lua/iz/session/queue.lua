@@ -11,9 +11,9 @@ M.REPLY, M.SUGGESTION, M.HUNK = 1, 2, 3
 ---@field group integer
 ---@field file integer Position in the file list; 0 for the whole Session.
 ---@field line integer
+---@field comment? iz.Comment
 
 ---@class iz.QueueItem : iz.QueuePos
----@field comment? iz.Comment
 ---@field path? string
 
 ---@param a iz.QueuePos

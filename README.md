@@ -56,6 +56,23 @@ This writes the `/iz`, `/iz-coreview` and `/iz-summary` skills to `~/.claude/ski
 6. Resolve comments whose fix you've checked, or reply to send them back.
 7. `:IzDone` when the task is finished, then start the next one with `:Iz`.
 
+Open a thread (`<CR>` in the panel, `<leader>ik` in the diff) to check a fix without hunting for it: under the messages, iz shows what changed on the commented lines since your last message.
+
+```
+you
+Handle the error here
+
+agent · addressed
+Returns early when the file can't be read
+
+changed since your message
+-local data = read(path)
++local data, err = read(path)
++if not data then return nil, err end
+```
+
+If the agent says `addressed` but those lines are the same, the thread says so. Changes in other files don't show here; the agent's note should mention them.
+
 Using another agent? `:IzExport` copies the Brief, inbox instructions included, to the clipboard. Any agent that can write a file can answer.
 
 ## Co-reviewer
@@ -207,7 +224,8 @@ Set a key to `""` to disable it. Highlight groups (`IzStaged`, `IzNewSinceApprov
 ├── coreview/       co-reviewer suggestions (written by the co-reviewer)
 ├── summaries/      per-file summaries (written by the agent)
 ├── current         id of the active Session
-└── sessions/<id>/  session.json, discarded hunks (trash/), screenshots (assets/)
+└── sessions/<id>/  session.json, discarded hunks (trash/), screenshots (assets/),
+                    commented files as they were (snapshots/)
 ```
 
 ## Development

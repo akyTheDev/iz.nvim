@@ -4,6 +4,7 @@ local anchor = require("iz.session.anchor")
 local async = require("iz.async")
 local backend = require("iz.diff.backend")
 local brief = require("iz.brief")
+local changes = require("iz.session.changes")
 local comments = require("iz.session.comments")
 local config = require("iz.config")
 local coreview = require("iz.coreview")
@@ -1054,7 +1055,7 @@ local function open_thread(c)
     next = function()
       M.actions.next_waiting()
     end,
-  })
+  }, changes.since(W.session, c))
 end
 
 --- Opens the thread, with the diff behind it moved to the Comment's code.

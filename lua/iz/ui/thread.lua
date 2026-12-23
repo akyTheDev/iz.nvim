@@ -4,6 +4,7 @@ local comments = require("iz.session.comments")
 local config = require("iz.config")
 local format = require("iz.ui.format")
 local hl = require("iz.ui.highlights")
+local util = require("iz.util")
 
 local api = vim.api
 local M = {}
@@ -14,11 +15,66 @@ local AUTHOR_HL = {
   coreviewer = "IzThreadCoreviewer",
 }
 
+-- A change longer than this is better read in the diff behind the thread.
+M.MAX_CHANGE = 40
+
+--- What the code did since the user's last message. An `addressed` that left
+--- the lines alone is worth a line too; otherwise no change is no news.
 ---@param c iz.Comment
+---@param change iz.CodeChange
+---@param lines string[] appended to
+---@param marks table[] appended to
+local function render_change(c, change, lines, marks)
+  local function add(text, group)
+    lines[#lines + 1] = text
+    if group then
+      marks[#marks + 1] = { #lines, group, 0, #text }
+    end
+  end
+  local elsewhere = change.elsewhere > 0
+      and (" · %s elsewhere in this file"):format(util.plural(change.elsewhere, "change"))
+    or ""
+  if #change.lines == 0 then
+    if comments.awaiting_user(c) and comments.claim(c) == "addressed" then
+      local what = c.line and "these lines" or "this file"
+      add("")
+      add(("%s didn't change since your message%s"):format(what, elsewhere), "IzPartial")
+    end
+    return
+  end
+  add("")
+  add("changed since your message" .. elsewhere, "IzMuted")
+  -- A fence longer than any in the code, so the code can't close it.
+  local fence = "```"
+  for _, l in ipairs(change.lines) do
+    for run in l:gmatch("`+") do
+      if #run >= #fence then
+        fence = ("`"):rep(#run + 1)
+      end
+    end
+  end
+  add(fence .. "diff")
+  for i, l in ipairs(change.lines) do
+    if i > M.MAX_CHANGE then
+      break
+    end
+    local sign = l:sub(1, 1)
+    add(l, sign == "+" and "IzKindAdded" or sign == "-" and "IzKindRemoved" or nil)
+  end
+  add(fence)
+  if #change.lines > M.MAX_CHANGE then
+    add(("… %d more lines in the diff"):format(#change.lines - M.MAX_CHANGE), "IzMuted")
+  end
+end
+
+---@param c iz.Comment
+---@param change? iz.CodeChange what happened to its code since the user's last message
 ---@return string[] lines, table[] marks `{ line, group, first_col, last_col }`, 1-based line
-function M.render(c)
+function M.render(c, change)
   local lines, marks = {}, {}
-  if c.anchor and c.anchor.state == "lost" then
+  -- The change below shows the old code already, next to the new one.
+  local shown = change ~= nil and #change.lines > 0
+  if c.anchor and c.anchor.state == "lost" and not shown then
     lines[#lines + 1] = "Originally on:"
     marks[#marks + 1] = { #lines, "IzMuted", 0, #lines[#lines] }
     lines[#lines + 1] = "```"
@@ -47,6 +103,9 @@ function M.render(c)
       marks[#marks + 1] = { #lines, "IzMuted", 0, #body }
     end
   end
+  if change then
+    render_change(c, change, lines, marks)
+  end
   return lines, marks
 end
 
@@ -60,9 +119,10 @@ end
 
 ---@param c iz.Comment
 ---@param actions iz.ThreadActions
+---@param change? iz.CodeChange
 ---@return integer win
-function M.open(c, actions)
-  local lines, marks = M.render(c)
+function M.open(c, actions, change)
+  local lines, marks = M.render(c, change)
   local buf = api.nvim_create_buf(false, true)
   api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   for _, m in ipairs(marks) do

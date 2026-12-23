@@ -56,6 +56,23 @@ Bu komut `/iz`, `/iz-coreview` ve `/iz-summary` skill'lerini `~/.claude/skills/`
 6. Düzeltmesini kontrol ettiğin yorumları çözülmüş say ya da cevap yazıp geri gönder.
 7. Görev bitince `:IzDone`, ardından bir sonrakine `:Iz` ile başla.
 
+Düzeltmeyi aramadan kontrol etmek için thread'i aç (panelde `<CR>`, diff'te `<leader>ik`): iz, mesajların altında son mesajından beri yorum yazdığın satırlarda neyin değiştiğini gösterir.
+
+```
+you
+Handle the error here
+
+agent · addressed
+Returns early when the file can't be read
+
+changed since your message
+-local data = read(path)
++local data, err = read(path)
++if not data then return nil, err end
+```
+
+Agent `addressed` dediği halde o satırlar aynıysa thread bunu söyler. Başka dosyalardaki değişiklikler burada görünmez; onları agent'ın notu anlatmalı.
+
 Başka bir agent mı kullanıyorsun? `:IzExport`, inbox talimatlarıyla birlikte Brief'i panoya kopyalar. Dosya yazabilen her agent cevap verebilir.
 
 ## Co-reviewer
@@ -207,7 +224,8 @@ Bir tuşu kapatmak için `""` ver. Vurgu grupları (`IzStaged`, `IzNewSinceAppro
 ├── coreview/       co-reviewer önerileri (co-reviewer yazar)
 ├── summaries/      dosya özetleri (agent yazar)
 ├── current         aktif Session'ın id'si
-└── sessions/<id>/  session.json, atılan hunk'lar (trash/), ekran görüntüleri (assets/)
+└── sessions/<id>/  session.json, atılan hunk'lar (trash/), ekran görüntüleri (assets/),
+                    yorum yazılan dosyaların o anki hali (snapshots/)
 ```
 
 ## Geliştirme

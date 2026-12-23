@@ -127,6 +127,11 @@ only show the start of each message.
   r  i  o       resolve / ignore / reopen
   <leader>in    go to the next thing waiting for you
   q  <Esc>      close
+Under the messages it shows what changed on the commented lines (or in the
+file, for a file Comment) since your last message, lines added right above or
+below them included. An "addressed" Comment whose lines are the same says so.
+Comments on deleted lines or the whole Session, and those written before iz
+kept the earlier code, show no change.
 
 Reading tab                                                   *iz-reading-tab*
 A file opened in a diff window (`gd`, `:edit`, a picker) moves to a reading
